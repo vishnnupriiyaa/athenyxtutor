@@ -107,6 +107,7 @@ export const TutorChat: React.FC<TutorChatProps> = ({
   const [isLoading, setIsLoading] = useState(false);
   const [streamingMsgId, setStreamingMsgId] = useState<string | null>(null);
   const [lastFailedQuestion, setLastFailedQuestion] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -120,6 +121,8 @@ export const TutorChat: React.FC<TutorChatProps> = ({
     if (loadedGradeRef.current !== grade) {
       loadedGradeRef.current = grade;
       setMessages(getInitialMessagesForGrade(grade));
+      setErrorMessage(null);
+      setLastFailedQuestion(null);
     }
   }, [grade]);
 
@@ -178,6 +181,7 @@ export const TutorChat: React.FC<TutorChatProps> = ({
 
     inFlightRef.current = true;
     setLastFailedQuestion(null);
+    setErrorMessage(null);
 
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       if (window.speechSynthesis.paused) {
@@ -212,30 +216,46 @@ export const TutorChat: React.FC<TutorChatProps> = ({
       return;
     }
 
-    const childMsg: ChatMessage = {
-      id: `child-${Date.now()}`,
-      sender: 'child',
-      text,
-      timestamp: Date.now(),
-      grade,
-      subject,
-    };
+    const lastExistingMsg = messages[messages.length - 1];
+    const isRetryingSameChildMsg =
+      lastExistingMsg?.sender === 'child' && lastExistingMsg.text === text;
 
-    const historySnapshot = messages.slice(-6).map((m) => ({
-      role: m.sender === 'child' ? 'user' : 'model',
-      text: m.text,
-    }));
+    const priorMessages = isRetryingSameChildMsg ? messages.slice(0, -1) : messages;
+    const historySnapshot = priorMessages
+      .filter(
+        (m) =>
+          !m.id.startsWith('welcome-msg') &&
+          !m.id.startsWith('reset-') &&
+          !m.id.startsWith('warn-') &&
+          !m.id.startsWith('err-') &&
+          !m.id.startsWith('robot-fb-')
+      )
+      .slice(-8)
+      .map((m) => ({
+        role: m.sender === 'child' ? 'user' : 'model',
+        text: m.text,
+      }));
 
     const robotMsgId = `robot-${Date.now()}`;
 
-    setMessages((prev) => [...prev, childMsg]);
+    if (!isRetryingSameChildMsg) {
+      const childMsg: ChatMessage = {
+        id: `child-${Date.now()}`,
+        sender: 'child',
+        text,
+        timestamp: Date.now(),
+        grade,
+        subject,
+      };
+      setMessages((prev) => [...prev, childMsg]);
+    }
     setInputText('');
     setIsLoading(true);
     setRobotState('thinking');
 
     const controller = new AbortController();
     abortControllerRef.current = controller;
-    const timeoutId = setTimeout(() => controller.abort(), 25000);
+    const timeoutId = setTimeout(() => controller.abort(), 45000);
 
     try {
       const response = await fetch('/api/tutor', {
@@ -257,7 +277,16 @@ export const TutorChat: React.FC<TutorChatProps> = ({
       clearTimeout(timeoutId);
 
       if (!response.ok) {
-        throw new Error(`HTTP ${response.status}`);
+        let serverErr = `Server returned error ${response.status}.`;
+        try {
+          const errJson = await response.json();
+          if (errJson?.error && typeof errJson.error === 'string') {
+            serverErr = errJson.error;
+          }
+        } catch {
+          // ignore non-JSON error body
+        }
+        throw new Error(serverErr);
       }
 
       const contentType = response.headers.get('content-type') || '';
@@ -267,10 +296,11 @@ export const TutorChat: React.FC<TutorChatProps> = ({
         const decoder = new TextDecoder();
         let buffer = '';
         let accumulatedText = '';
+        let streamError: string | null = null;
         let finalFollowUps: string[] = [
-          'Can you show me an example?',
-          'Explain it even simpler',
-          'Test me with a quiz question'
+          'Give me a real-life example',
+          'Explain it even simpler!',
+          'Quiz me on this!'
         ];
         let createdBubble = false;
 
@@ -288,46 +318,68 @@ export const TutorChat: React.FC<TutorChatProps> = ({
               .find((l) => l.startsWith('data: '));
             if (!line) continue;
 
+            let payload: any;
             try {
-              const payload = JSON.parse(line.slice(6));
-              if (payload.delta) {
-                accumulatedText += payload.delta;
-
-                if (!createdBubble) {
-                  createdBubble = true;
-                  setIsLoading(false);
-                  setStreamingMsgId(robotMsgId);
-                  setRobotState('speaking');
-                  const initialBubble: ChatMessage = {
-                    id: robotMsgId,
-                    sender: 'robot',
-                    text: accumulatedText,
-                    timestamp: Date.now(),
-                    grade,
-                    subject,
-                  };
-                  setMessages((prev) => [...prev, initialBubble]);
-                } else {
-                  setMessages((prev) =>
-                    prev.map((m) =>
-                      m.id === robotMsgId ? { ...m, text: accumulatedText } : m
-                    )
-                  );
-                }
-              }
-
-              if (payload.done && Array.isArray(payload.suggestedFollowUps)) {
-                finalFollowUps = payload.suggestedFollowUps;
-              }
+              payload = JSON.parse(line.slice(6));
             } catch {
-              // ignore malformed SSE chunk
+              continue;
+            }
+
+            if (payload.error) {
+              streamError = typeof payload.error === 'string'
+                ? payload.error
+                : 'The AI tutor could not answer right now.';
+              break;
+            }
+
+            if (payload.delta) {
+              accumulatedText += payload.delta;
+
+              if (!createdBubble) {
+                createdBubble = true;
+                setIsLoading(false);
+                setStreamingMsgId(robotMsgId);
+                setRobotState('speaking');
+                const initialBubble: ChatMessage = {
+                  id: robotMsgId,
+                  sender: 'robot',
+                  text: accumulatedText,
+                  timestamp: Date.now(),
+                  grade,
+                  subject,
+                };
+                setMessages((prev) => [...prev, initialBubble]);
+              } else {
+                setMessages((prev) =>
+                  prev.map((m) =>
+                    m.id === robotMsgId ? { ...m, text: accumulatedText } : m
+                  )
+                );
+              }
+            }
+
+            if (payload.done && Array.isArray(payload.suggestedFollowUps)) {
+              finalFollowUps = payload.suggestedFollowUps;
             }
           }
+
+          if (streamError) break;
         }
 
-        const finalReply =
-          accumulatedText.trim() ||
-          'Let me explain this step by step for you!';
+        if (streamError) {
+          if (createdBubble) {
+            setMessages((prev) => prev.filter((m) => m.id !== robotMsgId));
+          }
+          throw new Error(streamError);
+        }
+
+        const finalReply = accumulatedText.trim();
+        if (!finalReply) {
+          if (createdBubble) {
+            setMessages((prev) => prev.filter((m) => m.id !== robotMsgId));
+          }
+          throw new Error('The AI tutor returned an empty response. Please try again.');
+        }
 
         if (!createdBubble) {
           setMessages((prev) => [
@@ -362,9 +414,13 @@ export const TutorChat: React.FC<TutorChatProps> = ({
           setTimeout(() => setRobotState('idle'), 1500);
         }
       } else {
-        // Standard JSON fallback path
+        // Standard JSON mode
         const data = await response.json();
-        const replyText = data.reply || 'Let me explain this step by step for you.';
+        const replyText = typeof data.reply === 'string' ? data.reply.trim() : '';
+        if (!replyText) {
+          throw new Error(data.error || 'The AI tutor returned an empty response. Please try again.');
+        }
+
         const robotMsg: ChatMessage = {
           id: robotMsgId,
           sender: 'robot',
@@ -373,9 +429,9 @@ export const TutorChat: React.FC<TutorChatProps> = ({
           grade,
           subject,
           suggestedPrompts: data.suggestedFollowUps || [
-            'Can you show me an example?',
-            'Explain it even simpler',
-            'Test me with a quiz question'
+            'Give me a real-life example',
+            'Explain it even simpler!',
+            'Quiz me on this!'
           ],
         };
 
@@ -392,28 +448,16 @@ export const TutorChat: React.FC<TutorChatProps> = ({
       }
     } catch (err: any) {
       clearTimeout(timeoutId);
-      console.warn('Tutor request fallback:', err);
+      const isAbort = err?.name === 'AbortError';
+      const friendlyError = isAbort
+        ? 'That took a little too long. Please check your connection and try again.'
+        : err?.message || 'Unable to reach Athenyx right now. Please try again.';
+
+      console.error('Tutor request error:', err);
       setLastFailedQuestion(text);
-      const fallbackReply = generateFallbackReply(text, grade, subject);
-
-      const robotMsg: ChatMessage = {
-        id: `robot-fb-${Date.now()}`,
-        sender: 'robot',
-        text: fallbackReply.text,
-        timestamp: Date.now(),
-        grade,
-        subject,
-        suggestedPrompts: fallbackReply.prompts,
-      };
-
-      setMessages((prev) => [...prev, robotMsg]);
-      setRobotState('speaking');
-      if (autoSpeakEnabled) {
-        setActiveSpeakingMsgId(robotMsg.id);
-        onSpeakText(fallbackReply.text);
-      } else {
-        setTimeout(() => setRobotState('idle'), 1500);
-      }
+      setErrorMessage(friendlyError);
+      setRobotState('encouraging');
+      setTimeout(() => setRobotState('idle'), 2500);
     } finally {
       setIsLoading(false);
       setStreamingMsgId(null);
@@ -460,6 +504,7 @@ export const TutorChat: React.FC<TutorChatProps> = ({
       };
       setMessages([resetMsg]);
       setLastFailedQuestion(null);
+      setErrorMessage(null);
       if (typeof window !== 'undefined') {
         localStorage.removeItem(`athenyx_chat_g${grade}`);
       }
@@ -716,16 +761,24 @@ export const TutorChat: React.FC<TutorChatProps> = ({
           </div>
         )}
 
-        {lastFailedQuestion && !isLoading && (
-          <div className="flex items-center justify-start ml-10">
-            <button
-              type="button"
-              onClick={() => handleSendMessage(lastFailedQuestion)}
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-indigo-600 hover:text-indigo-800 bg-indigo-50 px-3 py-1.5 rounded-lg transition-colors"
-            >
-              <RefreshCw className="w-3.5 h-3.5" />
-              <span>Retry connection with AI Tutor</span>
-            </button>
+        {(errorMessage || lastFailedQuestion) && !isLoading && (
+          <div className="ml-10 max-w-md rounded-2xl border border-amber-200 bg-amber-50/90 px-4 py-3 text-xs text-amber-900 space-y-2">
+            <div className="flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+              <p className="leading-relaxed">
+                {errorMessage || 'Athenyx could not get an answer right now.'}
+              </p>
+            </div>
+            {lastFailedQuestion && (
+              <button
+                type="button"
+                onClick={() => handleSendMessage(lastFailedQuestion)}
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-700 hover:text-indigo-900 bg-white border border-amber-200 px-3 py-1.5 rounded-lg transition-colors shadow-2xs"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                <span>Try Asking Again</span>
+              </button>
+            )}
           </div>
         )}
 
@@ -789,41 +842,3 @@ export const TutorChat: React.FC<TutorChatProps> = ({
     </div>
   );
 };
-
-function generateFallbackReply(
-  question: string,
-  grade: GradeLevel,
-  subject: SubjectId
-): { text: string; prompts: string[] } {
-  const q = question.toLowerCase();
-
-  if (q.includes('sky') && q.includes('blue')) {
-    return {
-      text: "Sunlight is composed of every color of the rainbow! Blue light travels in short, smaller waves. When it enters Earth's atmosphere, it bounces off gas molecules in all directions. This scattering fills our sky with blue!",
-      prompts: ['Why is the sunset red?', 'What are clouds made of?', 'Tell me a space riddle'],
-    };
-  }
-
-  if (q.includes('plant') || q.includes('tree')) {
-    return {
-      text: "Plants are nature's solar power factories! Roots drink water from the soil, leaves absorb sunlight, and they transform carbon dioxide into energy while releasing clean oxygen for us to breathe.",
-      prompts: ['Why are leaves green?', 'What is photosynthesis?', 'How do seeds grow?'],
-    };
-  }
-
-  if (q.includes('math') || q.includes('add') || q.includes('multiply')) {
-    return {
-      text: "Math becomes easy when we break problems down into small steps. Multiplication is simply repeated addition of equal groups: 4 groups of 3 is 4 × 3 = 12. Which problem shall we solve together?",
-      prompts: ['Teach me the 9 times table', 'What is a fraction?', 'Help with a word problem'],
-    };
-  }
-
-  return {
-    text: `That is an excellent question for Grade ${grade}. In ${subject}, we understand concepts by examining step-by-step examples. Would you like me to walk you through a real-world scenario or try a practice challenge?`,
-    prompts: [
-      'Give me a step-by-step example',
-      'Explain it in simple words',
-      'Give me a quiz question'
-    ],
-  };
-}

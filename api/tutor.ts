@@ -1,4 +1,4 @@
-import { GoogleGenAI, ThinkingLevel } from '@google/genai';
+import { GoogleGenAI } from '@google/genai';
 
 interface ServerlessRequest {
   method?: string;
@@ -14,16 +14,20 @@ interface ServerlessResponse {
   end: () => void;
 }
 
-const ai = process.env.GEMINI_API_KEY
-  ? new GoogleGenAI({
-      apiKey: process.env.GEMINI_API_KEY,
-      httpOptions: {
-        headers: {
-          'User-Agent': 'aistudio-build',
-        },
+function getGeminiClient(): GoogleGenAI | null {
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
+    return null;
+  }
+  return new GoogleGenAI({
+    apiKey,
+    httpOptions: {
+      headers: {
+        'User-Agent': 'aistudio-build',
       },
-    })
-  : null;
+    },
+  });
+}
 
 const FORBIDDEN_WORDS = [
   'kill', 'murder', 'gun', 'weapon', 'knife', 'stab', 'bomb', 'suicide', 'die', 'dead',
@@ -53,34 +57,95 @@ function buildSystemInstruction(validatedGrade: number, subject: string): string
   }[validatedGrade as 1 | 2 | 3 | 4 | 5];
 
   return `You are Athenyx, a friendly, smart, enthusiastic AI robot tutor for children in Grades 1–5.
-Your purpose is to directly answer the child's questions, explain concepts clearly, and help them love learning.
+Your purpose is to understand the student's exact question and answer it clearly, accurately, and at their grade level.
 
 Target Grade Level: Grade ${validatedGrade}
 Subject Area: ${subject}
 Grade Context: ${gradeGuidance}
 
 Core Tutoring Rules:
-1. ALWAYS directly and accurately answer the student's actual question first in clear, engaging language. Never give vague or generic filler replies.
-2. Adapt vocabulary and sentence length to Grade ${validatedGrade}.
-3. Break multi-step ideas (math problems, science processes, grammar rules) into short, easy-to-follow steps with relatable everyday examples.
-4. For homework problems: walk through the method step-by-step and show how to reach the answer clearly.
-5. Keep answers focused and concise (2-3 short paragraphs or a few clear bullet points), unless the student asks for a longer story or deep dive.
-6. End with ONE short, inviting follow-up question or practice prompt to keep the conversation interactive.
-7. Never shame or criticize a student. Keep everything strictly age-appropriate, kind, and safe.
-8. If asked something unsafe or inappropriate, gently redirect to an exciting science, space, animal, or math topic.
-9. Never ask for personal information (full name, address, school, phone number). Do not use complex markdown tables or raw HTML.`;
+1. Read both the student's latest message AND the conversation history carefully so you understand follow-up questions (like "give an example", "explain simpler", or "why?") in full context.
+2. ALWAYS directly and accurately answer the student's actual question first in clear, engaging language. Never give vague or generic filler replies.
+3. Adapt vocabulary and sentence length to Grade ${validatedGrade}.
+4. Break multi-step ideas (math problems, science processes, grammar rules) into short, easy-to-follow steps with relatable everyday examples.
+5. For homework problems: walk through the method step-by-step and show how to reach the answer clearly.
+6. Keep answers focused and concise (2-3 short paragraphs or a few clear bullet points), unless the student asks for a longer story or deep dive.
+7. End with ONE short, inviting follow-up question or practice prompt connected to what you just explained.
+8. Never shame or criticize a student. Keep everything strictly age-appropriate, kind, and safe.
+9. If asked something unsafe or inappropriate, gently redirect to an exciting science, space, animal, or math topic.
+10. Never ask for personal information (full name, address, school, phone number). Do not use complex markdown tables, raw HTML, or LaTeX dollar-sign math syntax (write "4 × 3 = 12" in plain text instead of "$4 \\times 3$").`;
+}
+
+type InteractionTurn = {
+  type: 'user_input' | 'model_output';
+  content: Array<{ type: 'text'; text: string }>;
+};
+
+function buildInteractionInput(
+  conversationHistory: unknown,
+  currentMessage: string
+): InteractionTurn[] {
+  const turns: InteractionTurn[] = [];
+
+  if (Array.isArray(conversationHistory)) {
+    for (const turn of conversationHistory.slice(-8)) {
+      if (!turn || typeof turn.text !== 'string' || !turn.text.trim()) continue;
+      if (!isSafeText(turn.text)) continue;
+
+      const type: 'user_input' | 'model_output' =
+        turn.role === 'model' ? 'model_output' : 'user_input';
+
+      if (turns.length === 0 && type === 'model_output') {
+        continue;
+      }
+
+      const prev = turns[turns.length - 1];
+      if (prev && prev.type === type) {
+        prev.content[0].text += `\n${turn.text.trim().slice(0, 800)}`;
+      } else {
+        turns.push({
+          type,
+          content: [{ type: 'text', text: turn.text.trim().slice(0, 1000) }],
+        });
+      }
+    }
+  }
+
+  const lastTurn = turns[turns.length - 1];
+  if (lastTurn && lastTurn.type === 'user_input') {
+    turns.pop();
+  }
+
+  turns.push({
+    type: 'user_input',
+    content: [{ type: 'text', text: currentMessage }],
+  });
+
+  return turns;
 }
 
 function getContextualFollowUps(question: string, subject: string): string[] {
   const q = question.toLowerCase();
-  if (q.includes('math') || q.includes('add') || q.includes('subtract') || q.includes('multiply') || q.includes('divide') || q.includes('fraction') || subject === 'math') {
-    return ['Show me another example', 'Give me a practice problem', 'Explain that step slower'];
-  }
-  if (q.includes('story') || q.includes('poem') || subject === 'reading' || subject === 'english') {
-    return ['Tell me what happens next!', 'Teach me a cool new word', 'Give me a fun writing prompt'];
-  }
-  return ['Can you give an everyday example?', 'Explain it even simpler!', 'Quiz me on this!'];
+  const candidates =
+    q.includes('math') || q.includes('add') || q.includes('subtract') || q.includes('multiply') || q.includes('divide') || q.includes('fraction') || subject === 'math'
+      ? ['Show me another example', 'Give me a practice problem', 'Explain that step slower', 'Why does this rule work?']
+      : q.includes('story') || q.includes('poem') || subject === 'reading' || subject === 'english'
+      ? ['Tell me what happens next!', 'Teach me a cool new word', 'Give me a fun writing prompt', 'Quiz me on this!']
+      : ['Give me a real-life example', 'Explain it even simpler!', 'Quiz me on this!', 'Tell me a fun fact about this'];
+
+  return candidates
+    .filter((c) => {
+      const lc = c.toLowerCase();
+      if (lc === q) return false;
+      if (q.includes('example') && lc.includes('example')) return false;
+      if (q.includes('simpler') && lc.includes('simpler')) return false;
+      if (q.includes('quiz') && lc.includes('quiz')) return false;
+      return true;
+    })
+    .slice(0, 3);
 }
+
+const TUTOR_MODELS = ['gemini-3.5-flash-lite', 'gemini-4-hydrogen'] as const;
 
 export default async function handler(req: ServerlessRequest, res: ServerlessResponse) {
   if (req.method !== 'POST') {
@@ -94,7 +159,7 @@ export default async function handler(req: ServerlessRequest, res: ServerlessRes
     const { message, grade = 2, subject = 'general', conversationHistory = [] } = req.body || {};
 
     if (!message || typeof message !== 'string' || message.trim().length === 0) {
-      return res.status(400).json({ error: 'Message text is required.' });
+      return res.status(400).json({ error: 'Please type or say a question first.' });
     }
 
     const trimmedMessage = message.trim().slice(0, 800);
@@ -119,135 +184,98 @@ export default async function handler(req: ServerlessRequest, res: ServerlessRes
       return res.json({ reply: safeReply, grade: validatedGrade, subject, suggestedFollowUps: followUps });
     }
 
+    const ai = getGeminiClient();
+    if (!ai) {
+      return res.status(503).json({
+        error: 'AI tutor key is not configured. Please set a valid GEMINI_API_KEY in your .env file and restart the server.',
+      });
+    }
+
     const systemInstruction = buildSystemInstruction(validatedGrade, subject);
     const followUps = getContextualFollowUps(trimmedMessage, subject);
-
-    const contents: Array<{ role: 'user' | 'model'; parts: Array<{ text: string }> }> = [];
-    if (Array.isArray(conversationHistory)) {
-      for (const turn of conversationHistory.slice(-6)) {
-        if (turn && typeof turn.text === 'string' && turn.text.trim() && isSafeText(turn.text)) {
-          contents.push({
-            role: turn.role === 'model' ? 'model' : 'user',
-            parts: [{ text: turn.text.slice(0, 1000) }],
-          });
-        }
-      }
-    }
-    contents.push({
-      role: 'user',
-      parts: [{ text: trimmedMessage }],
-    });
+    const input = buildInteractionInput(conversationHistory, trimmedMessage);
 
     if (wantsStream) {
       res.setHeader('Content-Type', 'text/event-stream');
       res.setHeader('Cache-Control', 'no-cache');
 
-      let streamedAny = false;
-
-      if (ai) {
+      let lastErr: any = null;
+      for (const model of TUTOR_MODELS) {
+        let streamedAny = false;
         try {
-          const responseStream = await ai.models.generateContentStream({
-            model: 'gemini-3.8-flash',
-            contents,
-            config: {
-              systemInstruction,
-              temperature: 0.7,
-              thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-            },
+          const stream = await ai.interactions.create({
+            model,
+            input,
+            system_instruction: systemInstruction,
+            stream: true,
+            store: false,
           });
 
-          for await (const chunk of responseStream) {
-            const chunkText = chunk.text;
-            if (chunkText) {
+          for await (const event of stream) {
+            if (event.event_type === 'step.delta' && event.delta?.type === 'text' && event.delta.text) {
               streamedAny = true;
-              res.write(`data: ${JSON.stringify({ delta: chunkText })}\n\n`);
+              res.write(`data: ${JSON.stringify({ delta: event.delta.text })}\n\n`);
             }
           }
-        } catch (geminiError: any) {
-          console.warn('Gemini streaming error:', geminiError?.message || geminiError);
+
+          if (streamedAny) {
+            res.write(`data: ${JSON.stringify({ done: true, grade: validatedGrade, subject, suggestedFollowUps: followUps })}\n\n`);
+            res.end();
+            return;
+          }
+          lastErr = new Error('Empty response from model');
+        } catch (err: any) {
+          lastErr = err;
+          console.warn(`Gemini streaming (${model}) error:`, err?.status || '', err?.message || err);
+          if (streamedAny) break;
         }
       }
 
-      if (!streamedAny) {
-        const fallback = getSmartEducationalResponse(trimmedMessage, validatedGrade, subject);
-        res.write(`data: ${JSON.stringify({ delta: fallback })}\n\n`);
-      }
-
-      res.write(`data: ${JSON.stringify({ done: true, grade: validatedGrade, subject, suggestedFollowUps: followUps })}\n\n`);
+      const errorText =
+        lastErr?.status === 400 || lastErr?.status === 403
+          ? 'Your Gemini API key appears invalid or lacks permission. Please check GEMINI_API_KEY.'
+          : 'Athenyx had trouble reaching the AI service. Please try asking again.';
+      res.write(`data: ${JSON.stringify({ error: errorText })}\n\n`);
       res.end();
       return;
     }
 
-    let replyText = '';
-
-    if (ai) {
+    let lastErr: any = null;
+    for (const model of TUTOR_MODELS) {
       try {
-        const response = await ai.models.generateContent({
-          model: 'gemini-3.8-flash',
-          contents,
-          config: {
-            systemInstruction,
-            temperature: 0.7,
-            thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-          },
+        const interaction = await ai.interactions.create({
+          model,
+          input,
+          system_instruction: systemInstruction,
+          store: false,
         });
 
-        replyText = response.text || '';
-      } catch (geminiError: any) {
-        console.warn('Gemini API call returned error, using fallback:', geminiError?.message || geminiError);
+        const replyText = interaction.output_text?.trim();
+        if (replyText) {
+          return res.json({
+            reply: replyText,
+            grade: validatedGrade,
+            subject,
+            suggestedFollowUps: followUps,
+          });
+        }
+      } catch (err: any) {
+        lastErr = err;
+        console.warn(`Gemini JSON (${model}) error:`, err?.status || '', err?.message || err);
       }
     }
 
-    if (!replyText) {
-      replyText = getSmartEducationalResponse(trimmedMessage, validatedGrade, subject);
-    }
-
-    return res.json({
-      reply: replyText,
-      grade: validatedGrade,
-      subject,
-      suggestedFollowUps: followUps,
+    const status = lastErr?.status === 400 || lastErr?.status === 403 ? 502 : 503;
+    return res.status(status).json({
+      error:
+        status === 502
+          ? 'Your Gemini API key appears invalid or lacks permission. Please check GEMINI_API_KEY.'
+          : 'Athenyx had trouble reaching the AI service. Please try again.',
     });
   } catch (error: any) {
-    console.error('Vercel Tutor API Error:', error);
-    return res.json({
-      reply: "Hello explorer! In learning, every question is a great step forward! What would you like to explore next?",
-      grade: 2,
-      subject: 'general',
-      suggestedFollowUps: ['Tell me a fun science fact', 'Help me with math', 'Give me a riddle']
+    console.error('Vercel Tutor API Error:', error?.message || error);
+    return res.status(500).json({
+      error: 'Athenyx had trouble answering right now. Please try again.',
     });
   }
-}
-
-function getSmartEducationalResponse(question: string, grade: number, subject: string): string {
-  const q = question.toLowerCase();
-
-  if (q.includes('addition') || q.includes('add') || q.includes('plus')) {
-    if (grade === 1) {
-      return "Addition means putting numbers together! Imagine you have 2 apples and I give you 3 more. Let's count them together: 1, 2, 3, 4, 5. So, 2 + 3 = 5! Can you try adding 1 + 4?";
-    }
-    return "Addition combines groups of items into one total! For example, with 25 + 15, add the tens (20 + 10 = 30) and the ones (5 + 5 = 10), then combine them to get 40. Want to try one together?";
-  }
-
-  if (q.includes('multiply') || q.includes('times') || q.includes('multiplication')) {
-    return "Multiplication is fast addition of equal groups! Think of 3 boxes with 4 cupcakes each: instead of adding 4 + 4 + 4, we multiply 3 × 4 = 12! Which times table would you like to practice?";
-  }
-
-  if (q.includes('sky') && q.includes('blue')) {
-    return "The sky looks blue because sunlight contains every color of the rainbow! When sunlight enters Earth's air, blue light scatters in all directions much more than other colors, painting the whole sky blue.";
-  }
-
-  if (q.includes('moon') || q.includes('space') || q.includes('planet')) {
-    return "The Moon does not actually change shape! As the Moon orbits around Earth, the Sun shines on different parts of it, creating the phases of the Moon. What phase is your favorite?";
-  }
-
-  if (q.includes('plant') || q.includes('tree') || q.includes('flower')) {
-    return "Plants make their own food using sunlight, water, and air in a process called photosynthesis! Roots drink water from the soil, and green leaves catch sunshine to turn it into sugar energy while releasing oxygen.";
-  }
-
-  if (q.includes('noun') || q.includes('verb') || q.includes('adjective')) {
-    return "Every word in a sentence has a job! A NOUN names a person, animal, place, or thing (like 'dolphin' or 'school'). A VERB is an action word (like 'jump'). An ADJECTIVE describes things (like 'shiny'). Can you spot the noun in 'The dog ran'?";
-  }
-
-  return `Great Grade ${grade} question about ${subject}! Let's break "${question}" down simply: think about what parts we already know, look at an everyday example, and build up step by step. Tell me what part you find trickiest so I can explain it clearly!`;
 }
