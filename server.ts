@@ -4,7 +4,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { GoogleGenAI } from '@google/genai';
 
-dotenv.config();
+dotenv.config({ path: ['.env.local', '.env'] });
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -14,9 +14,20 @@ const PORT = process.env.PORT || 3000;
 
 app.use(express.json({ limit: '1mb' }));
 
+function resolveGeminiApiKey(): string | null {
+  const candidates = [process.env.GEMINI_API_KEY, process.env.GOOGLE_API_KEY];
+  for (const raw of candidates) {
+    const trimmed = raw?.trim();
+    if (trimmed && trimmed !== 'MY_GEMINI_API_KEY') {
+      return trimmed;
+    }
+  }
+  return null;
+}
+
 function getGeminiClient(): GoogleGenAI | null {
-  const apiKey = process.env.GEMINI_API_KEY?.trim();
-  if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
+  const apiKey = resolveGeminiApiKey();
+  if (!apiKey) {
     return null;
   }
   return new GoogleGenAI({
@@ -189,9 +200,12 @@ app.post('/api/tutor', async (req: Request, res: Response): Promise<void> => {
 
     const ai = getGeminiClient();
     if (!ai) {
+      console.error(
+        '[Athenyx Tutor] GEMINI_API_KEY is missing or still set to "MY_GEMINI_API_KEY". Add your real Gemini API key to .env (or Settings > Secrets) and restart the server.'
+      );
       res.status(503).json({
         error:
-          'AI tutor key is not configured. Please set a valid GEMINI_API_KEY in your .env file (or Settings > Secrets) and restart the server.',
+          'Athenyx cannot connect to the AI service right now. Please make sure the server is configured and try again.',
       });
       return;
     }
@@ -317,6 +331,11 @@ async function startServer() {
 
   app.listen(Number(PORT), '0.0.0.0', () => {
     console.log(`🚀 Athenyx Tutor server running at http://localhost:${PORT}`);
+    if (!resolveGeminiApiKey()) {
+      console.warn(
+        '⚠️  GEMINI_API_KEY is missing or still set to "MY_GEMINI_API_KEY". Replace it in .env with a real Gemini API key and restart.'
+      );
+    }
   });
 }
 

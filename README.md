@@ -55,7 +55,7 @@ Includes dedicated modules across 8 core elementary subjects:
 
 - **Frontend**: React 19, TypeScript, Tailwind CSS, Lucide Icons, Canvas Confetti.
 - **Audio & Voice**: Web Speech API (`SpeechRecognition` & `SpeechSynthesis`) + Web Audio API synthesizer.
-- **Backend / API**: Express 4 server with Vite dev middleware + Google Gemini 3.8 Flash (`@google/genai`).
+- **Backend / API**: Express 4 server with Vite dev middleware + Google Gemini (`@google/genai`).
 - **Serverless Compatibility**: Ready for deployment on Vercel with `/api/tutor.ts`.
 
 ---
@@ -67,11 +67,10 @@ Includes dedicated modules across 8 core elementary subjects:
    ```bash
    npm install
    ```
-3. Set up environment variables (copy `.env.example` to `.env`):
+3. Copy `.env.example` to `.env` and replace `"MY_GEMINI_API_KEY"` with a real key from [Google AI Studio](https://aistudio.google.com/apikey):
    ```bash
-   GEMINI_API_KEY="your-gemini-api-key"
+   GEMINI_API_KEY="your-real-gemini-api-key"
    ```
-   *(Note: The app includes an intelligent offline educational fallback engine so it functions even before an API key is attached!)*
 4. Start the development server:
    ```bash
    npm run dev

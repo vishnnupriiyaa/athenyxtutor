@@ -15,8 +15,11 @@ interface ServerlessResponse {
 }
 
 function getGeminiClient(): GoogleGenAI | null {
-  const apiKey = process.env.GEMINI_API_KEY?.trim();
-  if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
+  const candidates = [process.env.GEMINI_API_KEY, process.env.GOOGLE_API_KEY];
+  const apiKey = candidates
+    .map((v) => v?.trim())
+    .find((v) => v && v !== 'MY_GEMINI_API_KEY');
+  if (!apiKey) {
     return null;
   }
   return new GoogleGenAI({
@@ -186,8 +189,12 @@ export default async function handler(req: ServerlessRequest, res: ServerlessRes
 
     const ai = getGeminiClient();
     if (!ai) {
+      console.error(
+        '[Athenyx Tutor] GEMINI_API_KEY is missing or still set to "MY_GEMINI_API_KEY".'
+      );
       return res.status(503).json({
-        error: 'AI tutor key is not configured. Please set a valid GEMINI_API_KEY in your .env file and restart the server.',
+        error:
+          'Athenyx cannot connect to the AI service right now. Please make sure the server is configured and try again.',
       });
     }
 
@@ -197,7 +204,9 @@ export default async function handler(req: ServerlessRequest, res: ServerlessRes
 
     if (wantsStream) {
       res.setHeader('Content-Type', 'text/event-stream');
-      res.setHeader('Cache-Control', 'no-cache');
+      res.setHeader('Cache-Control', 'no-cache, no-transform');
+      res.setHeader('Connection', 'keep-alive');
+      res.setHeader('X-Accel-Buffering', 'no');
 
       let lastErr: any = null;
       for (const model of TUTOR_MODELS) {
