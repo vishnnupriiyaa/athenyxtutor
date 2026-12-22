@@ -21,6 +21,21 @@ interface InteractiveQuizProps {
   onEarnStar: () => void;
   soundEnabled: boolean;
   onAskTutorAboutQuestion?: (questionText: string) => void;
+  onQuizAnswer?: (payload: {
+    question: string;
+    topic: string;
+    subject: SubjectId;
+    grade: GradeLevel;
+    isCorrect: boolean;
+  }) => void;
+  onQuizComplete?: (payload: {
+    subject: SubjectId;
+    grade: GradeLevel;
+    score: number;
+    total: number;
+    topicsMastered: string[];
+    topicsToReview: string[];
+  }) => void;
 }
 
 export const InteractiveQuiz: React.FC<InteractiveQuizProps> = ({
@@ -31,6 +46,8 @@ export const InteractiveQuiz: React.FC<InteractiveQuizProps> = ({
   onEarnStar,
   soundEnabled,
   onAskTutorAboutQuestion,
+  onQuizAnswer,
+  onQuizComplete,
 }) => {
   const getQuestions = () => {
     let matches = CURATED_QUIZZES.filter(
@@ -89,6 +106,13 @@ export const InteractiveQuiz: React.FC<InteractiveQuizProps> = ({
 
     const correct = index === currentQ.correctIndex;
     setIsCorrect(correct);
+    onQuizAnswer?.({
+      question: currentQ.question,
+      topic: currentQ.topic,
+      subject: currentQ.subject,
+      grade,
+      isCorrect: correct,
+    });
 
     if (correct) {
       setScore((prev) => prev + 1);
@@ -116,6 +140,22 @@ export const InteractiveQuiz: React.FC<InteractiveQuizProps> = ({
       setShowHint(false);
       setRobotState('idle');
     } else {
+      const reviewTopics = Array.from(new Set(incorrectList.map((q) => q.topic)));
+      const masteredTopics = Array.from(
+        new Set(
+          questions
+            .filter((q) => !reviewTopics.includes(q.topic))
+            .map((q) => q.topic)
+        )
+      );
+      onQuizComplete?.({
+        subject,
+        grade,
+        score,
+        total: questions.length,
+        topicsMastered: masteredTopics,
+        topicsToReview: reviewTopics,
+      });
       setQuizFinished(true);
       setRobotState('celebrating');
       triggerConfetti();

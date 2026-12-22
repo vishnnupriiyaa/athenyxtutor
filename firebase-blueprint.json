@@ -1,0 +1,193 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile storing role identity and PII email. Strictly owner-read only.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "role": { "type": "string", "enum": ["student", "teacher", "parent"] },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "grade": { "type": "integer" },
+        "linkCode": { "type": "string", "minLength": 6, "maxLength": 6, "pattern": "^[A-Z0-9]{6}$" },
+        "label": { "type": "string", "maxLength": 60 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "role", "displayName", "email", "createdAt", "updatedAt"]
+    },
+    "LinkCode": {
+      "title": "LinkCode",
+      "description": "Lookup document mapping a 6-character uppercase code to a student UID without exposing PII.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "minLength": 6, "maxLength": 6, "pattern": "^[A-Z0-9]{6}$" },
+        "studentUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "studentDisplayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "grade": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "studentUid", "studentDisplayName", "grade", "createdAt"]
+    },
+    "StudentWorkspace": {
+      "title": "StudentWorkspace",
+      "description": "Non-PII student-centric learning state readable by the student and linked teachers or parents.",
+      "type": "object",
+      "properties": {
+        "studentUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "grade": { "type": "integer" },
+        "linkCode": { "type": "string", "minLength": 6, "maxLength": 6, "pattern": "^[A-Z0-9]{6}$" },
+        "starsEarned": { "type": "integer" },
+        "quizzesCompleted": { "type": "integer" },
+        "questionsAnswered": { "type": "integer" },
+        "correctAnswers": { "type": "integer" },
+        "minutesSpentToday": { "type": "integer" },
+        "dailyGoalMinutes": { "type": "integer" },
+        "lastActiveDate": { "type": "string", "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "currentActivity": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "masteredTopics": { "type": "array" },
+        "needsPractice": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "studentUid",
+        "displayName",
+        "grade",
+        "linkCode",
+        "starsEarned",
+        "quizzesCompleted",
+        "questionsAnswered",
+        "correctAnswers",
+        "minutesSpentToday",
+        "dailyGoalMinutes",
+        "lastActiveDate",
+        "currentActivity",
+        "masteredTopics",
+        "needsPractice",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StudentWatcher": {
+      "title": "StudentWatcher",
+      "description": "Authorized teacher or parent linked to observe a specific student via link code.",
+      "type": "object",
+      "properties": {
+        "studentUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "watcherUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "watcherName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "role": { "type": "string", "enum": ["teacher", "parent"] },
+        "linkCode": { "type": "string", "minLength": 6, "maxLength": 6, "pattern": "^[A-Z0-9]{6}$" },
+        "label": { "type": "string", "maxLength": 60 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["studentUid", "watcherUid", "watcherName", "role", "linkCode", "createdAt"]
+    },
+    "LinkedStudentIndex": {
+      "title": "LinkedStudentIndex",
+      "description": "Watcher-owned index entry referencing a linked student for fast dashboard loading.",
+      "type": "object",
+      "properties": {
+        "studentUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "grade": { "type": "integer" },
+        "linkCode": { "type": "string", "minLength": 6, "maxLength": 6, "pattern": "^[A-Z0-9]{6}$" },
+        "linkedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["studentUid", "displayName", "grade", "linkCode", "linkedAt"]
+    },
+    "StudentActivity": {
+      "title": "StudentActivity",
+      "description": "Chronological learning event logged as the student chats, explores subjects, or takes quizzes.",
+      "type": "object",
+      "properties": {
+        "studentUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "type": {
+          "type": "string",
+          "enum": ["chat_question", "quiz_answer", "quiz_complete", "subject_explore", "grade_change"]
+        },
+        "subject": {
+          "type": "string",
+          "enum": ["math", "english", "science", "evs", "reading", "logic", "gk", "homework"]
+        },
+        "grade": { "type": "integer" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "detail": { "type": "string", "maxLength": 500 },
+        "isCorrect": { "type": "boolean" },
+        "score": { "type": "integer" },
+        "total": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["studentUid", "type", "subject", "grade", "title", "detail", "createdAt"]
+    },
+    "TutorTranscriptMessage": {
+      "title": "TutorTranscriptMessage",
+      "description": "AI Tutor conversation turn saved under a student for live teacher and parent review.",
+      "type": "object",
+      "properties": {
+        "studentUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sender": { "type": "string", "enum": ["child", "robot"] },
+        "text": { "type": "string", "minLength": 1, "maxLength": 4000 },
+        "subject": {
+          "type": "string",
+          "enum": ["math", "english", "science", "evs", "reading", "logic", "gk", "homework"]
+        },
+        "grade": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["studentUid", "sender", "text", "subject", "grade", "createdAt"]
+    },
+    "GuardianNote": {
+      "title": "GuardianNote",
+      "description": "Encouraging note or study reminder left by a linked teacher or parent for the student.",
+      "type": "object",
+      "properties": {
+        "studentUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "authorRole": { "type": "string", "enum": ["teacher", "parent"] },
+        "text": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "isRead": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["studentUid", "authorUid", "authorName", "authorRole", "text", "isRead", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile containing role and email (owner-only read/write)."
+    },
+    "/users/{userId}/linkedStudents/{studentUid}": {
+      "schema": { "$ref": "#/entities/LinkedStudentIndex" },
+      "description": "Teacher or parent index of linked students (atomically paired with watcher record)."
+    },
+    "/linkCodes/{code}": {
+      "schema": { "$ref": "#/entities/LinkCode" },
+      "description": "Direct-get-only student link code lookup documents (no list access)."
+    },
+    "/students/{studentUid}": {
+      "schema": { "$ref": "#/entities/StudentWorkspace" },
+      "description": "Student learning dashboard state visible to the student and linked watchers."
+    },
+    "/students/{studentUid}/watchers/{watcherUid}": {
+      "schema": { "$ref": "#/entities/StudentWatcher" },
+      "description": "Linked teacher and parent observers authorized via valid student link code."
+    },
+    "/students/{studentUid}/activities/{activityId}": {
+      "schema": { "$ref": "#/entities/StudentActivity" },
+      "description": "Live activity feed for a student (chat, quizzes, subject exploration)."
+    },
+    "/students/{studentUid}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/TutorTranscriptMessage" },
+      "description": "Live AI tutor Q&A transcript visible to the student and linked watchers."
+    },
+    "/students/{studentUid}/notes/{noteId}": {
+      "schema": { "$ref": "#/entities/GuardianNote" },
+      "description": "Teacher and parent notes sent to a student."
+    }
+  }
+}

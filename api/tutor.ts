@@ -14,11 +14,28 @@ interface ServerlessResponse {
   end: () => void;
 }
 
+function resolveGeminiApiKey(): string | null {
+  const candidates = [
+    process.env.GEMINI_API_KEY,
+    process.env.GOOGLE_API_KEY,
+    process.env.VITE_GEMINI_API_KEY,
+  ];
+  for (const raw of candidates) {
+    if (!raw) continue;
+    const cleaned = raw
+      .trim()
+      .replace(/^GEMINI_API_KEY\s*=\s*/i, '')
+      .replace(/^["']|["']$/g, '')
+      .trim();
+    if (cleaned && cleaned !== 'MY_GEMINI_API_KEY') {
+      return cleaned;
+    }
+  }
+  return null;
+}
+
 function getGeminiClient(): GoogleGenAI | null {
-  const candidates = [process.env.GEMINI_API_KEY, process.env.GOOGLE_API_KEY];
-  const apiKey = candidates
-    .map((v) => v?.trim())
-    .find((v) => v && v !== 'MY_GEMINI_API_KEY');
+  const apiKey = resolveGeminiApiKey();
   if (!apiKey) {
     return null;
   }
@@ -155,11 +172,20 @@ export default async function handler(req: ServerlessRequest, res: ServerlessRes
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
+  let body = req.body;
+  if (typeof body === 'string') {
+    try {
+      body = JSON.parse(body);
+    } catch {
+      body = {};
+    }
+  }
+
   const acceptHeader = typeof req.headers?.accept === 'string' ? req.headers.accept : '';
-  const wantsStream = req.body?.stream === true || acceptHeader.includes('text/event-stream');
+  const wantsStream = body?.stream === true || acceptHeader.includes('text/event-stream');
 
   try {
-    const { message, grade = 2, subject = 'general', conversationHistory = [] } = req.body || {};
+    const { message, grade = 2, subject = 'general', conversationHistory = [] } = body || {};
 
     if (!message || typeof message !== 'string' || message.trim().length === 0) {
       return res.status(400).json({ error: 'Please type or say a question first.' });
@@ -194,7 +220,7 @@ export default async function handler(req: ServerlessRequest, res: ServerlessRes
       );
       return res.status(503).json({
         error:
-          'Athenyx cannot connect to the AI service right now. Please make sure the server is configured and try again.',
+          'Missing GEMINI_API_KEY on the server. Add GEMINI_API_KEY in Vercel Project Settings > Environment Variables (and redeploy), in AI Studio Settings > Secrets, or in your local .env file.',
       });
     }
 

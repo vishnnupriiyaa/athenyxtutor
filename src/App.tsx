@@ -1,13 +1,52 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {
+  onAuthStateChanged,
+  signInWithPopup,
+  signOut as firebaseSignOut,
+  User,
+} from 'firebase/auth';
+import {
+  collection,
+  doc,
+  limit,
+  onSnapshot,
+  orderBy,
+  query,
+} from 'firebase/firestore';
+import {
   GradeLevel,
   SubjectId,
   RobotState,
   StudentProgress,
   ParentSettings,
-  SubjectMeta
+  SubjectMeta,
+  UserProfile,
+  StudentWorkspace,
+  GuardianNote,
 } from './types';
 import { SUBJECTS, GRADE_CURRICULA } from './lib/curriculum';
+import { auth, db, googleProvider } from './lib/firebase';
+import {
+  fetchUserProfile,
+  logStudentActivity,
+  markNoteRead,
+  saveTutorMessage,
+  syncStudentWorkspacePatch,
+  updateStudentGradeAndName,
+  workspaceToProgress,
+} from './lib/activitySync';
+import {
+  clearActiveDemoSession,
+  demoGetStudentNotes,
+  demoGetStudentWorkspace,
+  demoLogActivity,
+  demoMarkNoteRead,
+  demoSaveMessage,
+  demoUpdateStudentWorkspace,
+  getActiveDemoProfile,
+  isDemoUid,
+  subscribeDemoStore,
+} from './lib/demoStore';
 import { AthenyxRobot } from './components/robot/AthenyxRobot';
 import { GradeSelector } from './components/ui/GradeSelector';
 import { TutorChat } from './components/chat/TutorChat';
@@ -15,6 +54,9 @@ import { InteractiveQuiz } from './components/quiz/InteractiveQuiz';
 import { ProgressOverview } from './components/dashboard/ProgressOverview';
 import { ParentSettingsModal } from './components/dashboard/ParentSettingsModal';
 import { CurriculumTopicModal } from './components/curriculum/CurriculumTopicModal';
+import { AuthPortal } from './components/auth/AuthPortal';
+import { WatcherDashboard } from './components/dashboard/WatcherDashboard';
+import { StudentAccountModal } from './components/dashboard/StudentAccountPanel';
 import { useVoice } from './hooks/useVoice';
 import { playSound } from './lib/sound';
 import {
@@ -28,10 +70,26 @@ import {
   Mic,
   Star,
   ArrowRight,
-  Send
+  Send,
+  UserCircle,
+  Bell,
 } from 'lucide-react';
 
+function getSubjectTitle(subjectId: SubjectId): string {
+  return SUBJECTS.find((s) => s.id === subjectId)?.title || subjectId;
+}
+
 export default function App() {
+  // --- Auth & Role State ---
+  const [authReady, setAuthReady] = useState(false);
+  const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
+  const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
+  const [profileLoading, setProfileLoading] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [isAccountModalOpen, setIsAccountModalOpen] = useState(false);
+  const [unreadNotes, setUnreadNotes] = useState<GuardianNote[]>([]);
+
+  // --- Student Workspace State ---
   const [activeTab, setActiveTab] = useState<'home' | 'chat' | 'quiz' | 'progress'>('home');
   const [pendingChatPrompt, setPendingChatPrompt] = useState<string | null>(null);
   const [quickQuestion, setQuickQuestion] = useState('');
@@ -65,14 +123,14 @@ export default function App() {
       }
     }
     return {
-      starsEarned: 14,
-      quizzesCompleted: 3,
-      questionsAnswered: 9,
-      correctAnswers: 8,
-      completedLessons: ['Plant Kingdom', '2-Digit Addition'],
-      masteredTopics: ['Plant Roots', 'Addition Bonds'],
-      needsPractice: ['Multiplication Tables'],
-      minutesSpentToday: 8,
+      starsEarned: 0,
+      quizzesCompleted: 0,
+      questionsAnswered: 0,
+      correctAnswers: 0,
+      completedLessons: [],
+      masteredTopics: [],
+      needsPractice: [],
+      minutesSpentToday: 0,
       dailyGoalMinutes: 15,
       lastActiveDate: new Date().toISOString().split('T')[0],
     };
@@ -100,6 +158,105 @@ export default function App() {
     };
   });
 
+  const studentUid = userProfile?.role === 'student' ? userProfile.uid : null;
+  const isDemoStudent = isDemoUid(studentUid);
+
+  // --- Subscribe to Firebase Auth (falling back to restored local demo session) ---
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, async (user) => {
+      setFirebaseUser(user);
+      setAuthError(null);
+      if (user) {
+        clearActiveDemoSession();
+        setProfileLoading(true);
+        try {
+          const prof = await fetchUserProfile(user.uid);
+          setUserProfile(prof);
+          if (prof?.role === 'student' && prof.grade) {
+            setSelectedGrade(prof.grade);
+          }
+        } catch (err: any) {
+          console.error('Error loading user profile:', err);
+          setAuthError('Could not load your account profile. Please try again.');
+          setUserProfile(null);
+        } finally {
+          setProfileLoading(false);
+        }
+      } else {
+        const demoProf = getActiveDemoProfile();
+        setUserProfile(demoProf);
+        if (demoProf?.role === 'student' && demoProf.grade) {
+          setSelectedGrade(demoProf.grade);
+        }
+        if (!demoProf) {
+          setUnreadNotes([]);
+        }
+      }
+      setAuthReady(true);
+    });
+    return unsub;
+  }, []);
+
+  // --- Live Sync Student Workspace & Unread Notes ---
+  useEffect(() => {
+    if (!authReady || !studentUid) return;
+
+    if (isDemoStudent) {
+      const refresh = () => {
+        const ws = demoGetStudentWorkspace(studentUid);
+        if (ws) {
+          setProgress(workspaceToProgress(ws));
+          setParentSettings((prev) => ({
+            ...prev,
+            dailyGoalMinutes: ws.dailyGoalMinutes || prev.dailyGoalMinutes,
+            studentNickname: ws.displayName || prev.studentNickname,
+          }));
+        }
+        setUnreadNotes(demoGetStudentNotes(studentUid).filter((n) => !n.isRead));
+      };
+      refresh();
+      return subscribeDemoStore(refresh);
+    }
+
+    const unsubWs = onSnapshot(
+      doc(db, 'students', studentUid),
+      (snap) => {
+        if (snap.exists()) {
+          const ws = snap.data() as StudentWorkspace;
+          setProgress(workspaceToProgress(ws));
+          setParentSettings((prev) => ({
+            ...prev,
+            dailyGoalMinutes: ws.dailyGoalMinutes || prev.dailyGoalMinutes,
+            studentNickname: ws.displayName || prev.studentNickname,
+          }));
+        }
+      },
+      (err) => console.error('Student workspace listener error:', err)
+    );
+
+    const unsubNotes = onSnapshot(
+      query(
+        collection(db, 'students', studentUid, 'notes'),
+        orderBy('createdAt', 'desc'),
+        limit(20)
+      ),
+      (snap) => {
+        setUnreadNotes(
+          snap.docs
+            .map((d) => ({ id: d.id, ...(d.data() as GuardianNote) }))
+            .filter((n) => !n.isRead)
+        );
+      },
+      (err) => console.warn('Unread notes listener notice:', err?.message)
+    );
+
+    return () => {
+      unsubWs();
+      unsubNotes();
+    };
+  }, [authReady, studentUid, isDemoStudent]);
+
+  // Persist local guest preferences
   useEffect(() => {
     if (typeof window !== 'undefined') {
       localStorage.setItem('athenyx_grade', String(selectedGrade));
@@ -107,10 +264,10 @@ export default function App() {
   }, [selectedGrade]);
 
   useEffect(() => {
-    if (typeof window !== 'undefined') {
+    if (!studentUid && typeof window !== 'undefined') {
       localStorage.setItem('athenyx_progress', JSON.stringify(progress));
     }
-  }, [progress]);
+  }, [progress, studentUid]);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -118,15 +275,53 @@ export default function App() {
     }
   }, [parentSettings]);
 
+  // Track active learning minutes and sync every minute for signed-in students
   useEffect(() => {
+    if (!studentUid) return;
     const timer = setInterval(() => {
-      setProgress((prev) => ({
-        ...prev,
-        minutesSpentToday: prev.minutesSpentToday + 1,
-      }));
+      setProgress((prev) => {
+        const nextMinutes = Math.min(1440, prev.minutesSpentToday + 1);
+        const today = new Date().toISOString().split('T')[0];
+        if (isDemoStudent) {
+          demoUpdateStudentWorkspace(studentUid, {
+            minutesSpentToday: nextMinutes,
+            lastActiveDate: today,
+          });
+        } else {
+          void syncStudentWorkspacePatch(studentUid, {
+            minutesSpentToday: nextMinutes,
+            lastActiveDate: today,
+          }).catch(() => {});
+        }
+        return {
+          ...prev,
+          minutesSpentToday: nextMinutes,
+        };
+      });
     }, 60000);
     return () => clearInterval(timer);
-  }, []);
+  }, [studentUid, isDemoStudent]);
+
+  // Update live "currentActivity" whenever tab or subject changes for signed-in student
+  useEffect(() => {
+    if (!studentUid) return;
+    const subjectTitle = getSubjectTitle(selectedSubject);
+    const activityLabel =
+      activeTab === 'home'
+        ? 'Exploring Dashboard'
+        : activeTab === 'chat'
+        ? `AI Tutor · ${subjectTitle}`
+        : activeTab === 'quiz'
+        ? `Practice Quiz · ${subjectTitle}`
+        : 'Viewing Progress';
+    if (isDemoStudent) {
+      demoUpdateStudentWorkspace(studentUid, { currentActivity: activityLabel });
+    } else {
+      void syncStudentWorkspacePatch(studentUid, {
+        currentActivity: activityLabel,
+      }).catch(() => {});
+    }
+  }, [studentUid, isDemoStudent, activeTab, selectedSubject]);
 
   const {
     isListening,
@@ -146,12 +341,8 @@ export default function App() {
         setFinalVoiceTrigger({ id: Date.now(), text: finalText.trim() });
       }
     },
-    onSpeechStart: () => {
-      setRobotState('speaking');
-    },
-    onSpeechEnd: () => {
-      setRobotState('idle');
-    },
+    onSpeechStart: () => setRobotState('speaking'),
+    onSpeechEnd: () => setRobotState('idle'),
   });
 
   useEffect(() => {
@@ -162,6 +353,41 @@ export default function App() {
     }
   }, [isListening, isSpeaking, robotState]);
 
+  const handleSignInWithGoogle = async () => {
+    setAuthError(null);
+    await signInWithPopup(auth, googleProvider);
+  };
+
+  const handleSignOut = async () => {
+    stopSpeaking();
+    stopListening();
+    if (isDemoUid(userProfile?.uid)) {
+      clearActiveDemoSession();
+    } else if (firebaseUser) {
+      await firebaseSignOut(auth);
+    }
+    setUserProfile(null);
+    setUnreadNotes([]);
+    setIsAccountModalOpen(false);
+    setActiveTab('home');
+  };
+
+  const handleProfileCreated = (profile: UserProfile) => {
+    setUserProfile(profile);
+    if (profile.role === 'student' && profile.grade) {
+      setSelectedGrade(profile.grade);
+    }
+  };
+
+  const handleDemoAuthenticated = (profile: UserProfile) => {
+    setAuthError(null);
+    setUserProfile(profile);
+    if (profile.role === 'student' && profile.grade) {
+      setSelectedGrade(profile.grade);
+    }
+    setActiveTab('home');
+  };
+
   const handleTabChange = (nextTab: 'home' | 'chat' | 'quiz' | 'progress') => {
     if (nextTab !== 'chat') {
       if (isListening) stopListening();
@@ -170,14 +396,173 @@ export default function App() {
     setActiveTab(nextTab);
   };
 
-  const handleEarnStar = () => {
-    setProgress((prev) => ({
-      ...prev,
-      starsEarned: prev.starsEarned + 1,
-      questionsAnswered: prev.questionsAnswered + 1,
-      correctAnswers: prev.correctAnswers + 1,
-    }));
+  const handleGradeChange = (nextGrade: GradeLevel) => {
+    setSelectedGrade(nextGrade);
+    if (!studentUid) return;
+    const act = {
+      type: 'grade_change' as const,
+      subject: selectedSubject,
+      grade: nextGrade,
+      title: `Switched to Grade ${nextGrade}`,
+      detail: `Changed learning level to Grade ${nextGrade}.`,
+    };
+    if (isDemoStudent) {
+      demoUpdateStudentWorkspace(studentUid, { grade: nextGrade });
+      demoLogActivity(studentUid, act);
+    } else {
+      void updateStudentGradeAndName({
+        studentUid,
+        linkCode: userProfile?.linkCode,
+        grade: nextGrade,
+      }).catch(() => {});
+      void logStudentActivity(studentUid, act).catch(() => {});
+    }
   };
+
+  const handleQuizAnswer = useCallback(
+    (payload: {
+      question: string;
+      topic: string;
+      subject: SubjectId;
+      grade: GradeLevel;
+      isCorrect: boolean;
+    }) => {
+      setProgress((prev) => {
+        const next: StudentProgress = {
+          ...prev,
+          questionsAnswered: prev.questionsAnswered + 1,
+          correctAnswers: prev.correctAnswers + (payload.isCorrect ? 1 : 0),
+          starsEarned: prev.starsEarned + (payload.isCorrect ? 1 : 0),
+        };
+        if (studentUid) {
+          const patch = {
+            questionsAnswered: next.questionsAnswered,
+            correctAnswers: next.correctAnswers,
+            starsEarned: next.starsEarned,
+          };
+          if (isDemoStudent) {
+            demoUpdateStudentWorkspace(studentUid, patch);
+          } else {
+            void syncStudentWorkspacePatch(studentUid, patch).catch(() => {});
+          }
+        }
+        return next;
+      });
+
+      if (studentUid) {
+        const act = {
+          type: 'quiz_answer' as const,
+          subject: payload.subject,
+          grade: payload.grade,
+          title: payload.isCorrect
+            ? `Answered correctly: ${payload.topic}`
+            : `Tried question: ${payload.topic}`,
+          detail: payload.question,
+          isCorrect: payload.isCorrect,
+        };
+        if (isDemoStudent) {
+          demoLogActivity(studentUid, act);
+        } else {
+          void logStudentActivity(studentUid, act).catch(() => {});
+        }
+      }
+    },
+    [studentUid, isDemoStudent]
+  );
+
+  const handleQuizComplete = useCallback(
+    (payload: {
+      subject: SubjectId;
+      grade: GradeLevel;
+      score: number;
+      total: number;
+      topicsMastered: string[];
+      topicsToReview: string[];
+    }) => {
+      setProgress((prev) => {
+        const nextMastered = Array.from(
+          new Set([...prev.masteredTopics, ...payload.topicsMastered])
+        ).slice(0, 30);
+        const nextPractice = Array.from(
+          new Set([...prev.needsPractice, ...payload.topicsToReview])
+        )
+          .filter((t) => !payload.topicsMastered.includes(t))
+          .slice(0, 30);
+        const next: StudentProgress = {
+          ...prev,
+          quizzesCompleted: prev.quizzesCompleted + 1,
+          masteredTopics: nextMastered,
+          needsPractice: nextPractice,
+        };
+        if (studentUid) {
+          const patch = {
+            quizzesCompleted: next.quizzesCompleted,
+            masteredTopics: nextMastered,
+            needsPractice: nextPractice,
+          };
+          if (isDemoStudent) {
+            demoUpdateStudentWorkspace(studentUid, patch);
+          } else {
+            void syncStudentWorkspacePatch(studentUid, patch).catch(() => {});
+          }
+        }
+        return next;
+      });
+
+      if (studentUid) {
+        const act = {
+          type: 'quiz_complete' as const,
+          subject: payload.subject,
+          grade: payload.grade,
+          title: `Completed ${getSubjectTitle(payload.subject)} Quiz`,
+          detail: `Scored ${payload.score} out of ${payload.total}.`,
+          score: payload.score,
+          total: payload.total,
+        };
+        if (isDemoStudent) {
+          demoLogActivity(studentUid, act);
+        } else {
+          void logStudentActivity(studentUid, act).catch(() => {});
+        }
+      }
+    },
+    [studentUid, isDemoStudent]
+  );
+
+  const handleChildMessageSent = useCallback(
+    (text: string, subject: SubjectId, grade: GradeLevel) => {
+      if (!studentUid) return;
+      const msg = { sender: 'child' as const, text, subject, grade };
+      const act = {
+        type: 'chat_question' as const,
+        subject,
+        grade,
+        title: `Asked Athenyx (${getSubjectTitle(subject)})`,
+        detail: text.slice(0, 400),
+      };
+      if (isDemoStudent) {
+        demoSaveMessage(studentUid, msg);
+        demoLogActivity(studentUid, act);
+      } else {
+        void saveTutorMessage(studentUid, msg).catch(() => {});
+        void logStudentActivity(studentUid, act).catch(() => {});
+      }
+    },
+    [studentUid, isDemoStudent]
+  );
+
+  const handleRobotMessageComplete = useCallback(
+    (text: string, subject: SubjectId, grade: GradeLevel) => {
+      if (!studentUid) return;
+      const msg = { sender: 'robot' as const, text, subject, grade };
+      if (isDemoStudent) {
+        demoSaveMessage(studentUid, msg);
+      } else {
+        void saveTutorMessage(studentUid, msg).catch(() => {});
+      }
+    },
+    [studentUid, isDemoStudent]
+  );
 
   const handleHeroVoiceClick = () => {
     setActiveTab('chat');
@@ -208,11 +593,27 @@ export default function App() {
     const greetings = [
       `Hi there! I am Athenyx, your AI learning buddy! Ask me anything about science, math, or reading, and I'll explain it clearly for you!`,
       `Hello Explorer! Welcome to Grade ${selectedGrade}. What exciting question shall we discover together today?`,
-      `Beep boop! Learning is an adventure. Tap the microphone or type any school question!`
+      `Beep boop! Learning is an adventure. Tap the microphone or type any school question!`,
     ];
     const phrase = greetings[Math.floor(Math.random() * greetings.length)];
     speakText(phrase);
     if (parentSettings.soundEffectsEnabled) playSound.robotChirp();
+  };
+
+  const handleUpdateParentSettings = (nextSettings: ParentSettings) => {
+    setParentSettings(nextSettings);
+    if (!studentUid) return;
+    const patch = {
+      dailyGoalMinutes: nextSettings.dailyGoalMinutes,
+      ...(nextSettings.studentNickname.trim()
+        ? { displayName: nextSettings.studentNickname.trim() }
+        : {}),
+    };
+    if (isDemoStudent) {
+      demoUpdateStudentWorkspace(studentUid, patch);
+    } else {
+      void syncStudentWorkspacePatch(studentUid, patch).catch(() => {});
+    }
   };
 
   const handleClearAllData = () => {
@@ -222,31 +623,63 @@ export default function App() {
     }
   };
 
+  // --- Auth Loading Gate ---
+  if (!authReady || profileLoading) {
+    return (
+      <div className="min-h-screen bg-[#f8fafc] flex items-center justify-center p-6">
+        <div className="text-center space-y-3">
+          <AthenyxRobot state="thinking" size="sm" />
+          <p className="text-xs font-medium text-slate-500">
+            Loading Athenyx Tutor...
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  // --- Role Portal: Require Register / Sign In (Student, Teacher, or Parent) ---
+  if (!userProfile || (firebaseUser && !userProfile)) {
+    return (
+      <AuthPortal
+        firebaseUser={firebaseUser}
+        authError={authError}
+        onSignInWithGoogle={handleSignInWithGoogle}
+        onSignOut={handleSignOut}
+        onProfileCreated={handleProfileCreated}
+        onDemoAuthenticated={handleDemoAuthenticated}
+      />
+    );
+  }
+
+  // --- Teacher or Parent Live Dashboard ---
+  if (userProfile && (userProfile.role === 'teacher' || userProfile.role === 'parent')) {
+    return <WatcherDashboard profile={userProfile} onSignOut={handleSignOut} />;
+  }
+
+  // --- Student Dashboard (Authenticated Student or Guest Preview) ---
   const gradeInfo = GRADE_CURRICULA[selectedGrade];
-  const greetingName = parentSettings.studentNickname || 'Explorer';
+  const greetingName =
+    userProfile?.displayName || parentSettings.studentNickname || 'Explorer';
 
   return (
     <div className="min-h-screen flex flex-col bg-[#f8fafc] text-slate-800">
-      {/* Top Bar */}
-      <header className="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-slate-200/80">
-        <div className="max-w-7xl mx-auto px-6 h-18 flex items-center justify-between gap-8">
+      {/* Top Bar (3-zone contract) */}
+      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200/80">
+        <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between gap-8">
           <button
             type="button"
             onClick={() => handleTabChange('home')}
-            className="text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0 flex items-center gap-2.5 hover:opacity-90 transition-opacity"
+            className="text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0 hover:opacity-90 transition-opacity"
           >
-            <span className="w-8 h-8 rounded-xl bg-slate-900 text-white flex items-center justify-center text-sm shadow-2xs">
-              🤖
-            </span>
-            <span>Athenyx Tutor</span>
+            Athenyx Tutor
           </button>
 
-          <nav className="hidden md:flex items-center gap-8 text-sm font-semibold text-slate-600">
+          <nav className="hidden md:flex items-center gap-8 text-sm font-medium text-slate-600">
             <button
               type="button"
               onClick={() => handleTabChange('home')}
               className={`whitespace-nowrap shrink-0 transition-colors ${
-                activeTab === 'home' ? 'text-indigo-600' : 'hover:text-slate-900'
+                activeTab === 'home' ? 'text-indigo-600 font-semibold' : 'hover:text-slate-900'
               }`}
             >
               Dashboard
@@ -254,20 +687,17 @@ export default function App() {
             <button
               type="button"
               onClick={() => handleTabChange('chat')}
-              className={`whitespace-nowrap shrink-0 transition-colors flex items-center gap-1.5 ${
-                activeTab === 'chat' ? 'text-indigo-600' : 'hover:text-slate-900'
+              className={`whitespace-nowrap shrink-0 transition-colors ${
+                activeTab === 'chat' ? 'text-indigo-600 font-semibold' : 'hover:text-slate-900'
               }`}
             >
-              <span>AI Tutor</span>
-              {isSpeaking && (
-                <span className="w-2 h-2 rounded-full bg-indigo-600 animate-ping" />
-              )}
+              AI Tutor
             </button>
             <button
               type="button"
               onClick={() => handleTabChange('quiz')}
               className={`whitespace-nowrap shrink-0 transition-colors ${
-                activeTab === 'quiz' ? 'text-indigo-600' : 'hover:text-slate-900'
+                activeTab === 'quiz' ? 'text-indigo-600 font-semibold' : 'hover:text-slate-900'
               }`}
             >
               Practice
@@ -276,7 +706,7 @@ export default function App() {
               type="button"
               onClick={() => handleTabChange('progress')}
               className={`whitespace-nowrap shrink-0 transition-colors ${
-                activeTab === 'progress' ? 'text-indigo-600' : 'hover:text-slate-900'
+                activeTab === 'progress' ? 'text-indigo-600 font-semibold' : 'hover:text-slate-900'
               }`}
             >
               Progress
@@ -284,41 +714,15 @@ export default function App() {
           </nav>
 
           <div className="flex items-center gap-3 shrink-0">
-            <div
-              onClick={() => handleTabChange('progress')}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200/80 text-xs font-semibold text-slate-800 cursor-pointer hover:bg-slate-100 transition-colors tabular-nums whitespace-nowrap shrink-0"
-              title="View collected stars"
-            >
-              <Star className="w-3.5 h-3.5 text-amber-500 fill-amber-400" />
-              <span>{progress.starsEarned} Stars</span>
-            </div>
-
             <button
               type="button"
-              onClick={() => {
-                if (isSpeaking) {
-                  stopSpeaking();
-                } else {
-                  handleRobotGreetingSpeak();
-                }
-              }}
-              className="p-2 rounded-xl border border-slate-200/80 text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition-colors"
-              title={isSpeaking ? 'Stop speech' : 'Hear Athenyx speak'}
+              onClick={() => setIsAccountModalOpen(true)}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-xs font-semibold text-white transition-colors whitespace-nowrap shrink-0"
             >
-              {isSpeaking ? (
-                <VolumeX className="w-4 h-4 text-rose-600 animate-pulse" />
-              ) : (
-                <Volume2 className="w-4 h-4 text-slate-600" />
-              )}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setIsParentModalOpen(true)}
-              className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl border border-slate-200/80 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition-colors whitespace-nowrap shrink-0"
-            >
-              <ShieldCheck className="w-4 h-4 text-emerald-600" />
-              <span>Parents</span>
+              <UserCircle className="w-4 h-4" />
+              <span>
+                {userProfile.linkCode ? `Code: ${userProfile.linkCode}` : 'Account'}
+              </span>
             </button>
           </div>
         </div>
@@ -328,7 +732,106 @@ export default function App() {
       <main className="flex-1 max-w-7xl w-full mx-auto p-6 sm:p-8 flex flex-col">
         {/* TAB 1: HOME DASHBOARD */}
         {activeTab === 'home' && (
-          <div className="space-y-10 animate-fade-in">
+          <div className="space-y-8 animate-fade-in">
+            {/* Unread Notes from Teacher or Parent */}
+            {unreadNotes.length > 0 && (
+              <div className="rounded-2xl bg-indigo-50/70 border border-indigo-200 px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-start gap-3">
+                  <Bell className="w-4 h-4 text-indigo-600 shrink-0 mt-0.5" />
+                  <div className="text-xs text-slate-800 space-y-0.5">
+                    <div className="font-semibold text-slate-900">
+                      New note from {unreadNotes[0].authorName} (
+                      {unreadNotes[0].authorRole === 'teacher' ? 'Teacher' : 'Parent'})
+                    </div>
+                    <p className="text-slate-700">{unreadNotes[0].text}</p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-3 shrink-0">
+                  {unreadNotes[0].id && studentUid && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        isDemoStudent
+                          ? demoMarkNoteRead(studentUid, unreadNotes[0].id!)
+                          : markNoteRead(studentUid, unreadNotes[0].id!)
+                      }
+                      className="text-xs font-semibold text-indigo-700 hover:text-indigo-900 whitespace-nowrap shrink-0"
+                    >
+                      Mark Read
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setIsAccountModalOpen(true)}
+                    className="text-xs font-semibold text-slate-700 hover:text-slate-900 whitespace-nowrap shrink-0"
+                  >
+                    View All ({unreadNotes.length})
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Utility bar below header (stars, voice toggle, parent settings) */}
+            <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500">
+              <div className="flex items-center gap-2">
+                <span className="font-semibold text-slate-700">Grade {selectedGrade}</span>
+                <span aria-hidden="true">·</span>
+                <span className="inline-flex items-center gap-1 tabular-nums text-slate-700 font-medium">
+                  <Star className="w-3.5 h-3.5 text-amber-500 fill-amber-400" />
+                  <span>{progress.starsEarned} Stars</span>
+                </span>
+                {userProfile?.linkCode && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <button
+                      type="button"
+                      onClick={() => setIsAccountModalOpen(true)}
+                      className="font-mono text-indigo-600 hover:text-indigo-800 font-semibold tabular-nums whitespace-nowrap shrink-0"
+                    >
+                      Share Code {userProfile.linkCode}
+                    </button>
+                  </>
+                )}
+                {isDemoStudent && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span className="text-slate-500">Demo Account</span>
+                  </>
+                )}
+              </div>
+
+              <div className="flex items-center gap-4">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (isSpeaking) stopSpeaking();
+                    else handleRobotGreetingSpeak();
+                  }}
+                  className="inline-flex items-center gap-1.5 text-slate-600 hover:text-slate-900 font-medium whitespace-nowrap shrink-0"
+                >
+                  {isSpeaking ? (
+                    <>
+                      <VolumeX className="w-4 h-4 text-rose-600" />
+                      <span>Stop Voice</span>
+                    </>
+                  ) : (
+                    <>
+                      <Volume2 className="w-4 h-4" />
+                      <span>Hear Athenyx</span>
+                    </>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsParentModalOpen(true)}
+                  className="inline-flex items-center gap-1.5 text-slate-600 hover:text-slate-900 font-medium whitespace-nowrap shrink-0"
+                >
+                  <ShieldCheck className="w-4 h-4 text-emerald-600" />
+                  <span>Settings</span>
+                </button>
+              </div>
+            </div>
+
             {/* Architectural Hero Banner */}
             <div className="relative rounded-3xl bg-white border border-slate-200/80 p-8 sm:p-10 shadow-xs overflow-hidden">
               <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-center">
@@ -386,16 +889,6 @@ export default function App() {
                       <MessageSquare className="w-4 h-4 text-slate-500" />
                       <span>Open Tutor Chat</span>
                     </button>
-
-                    <button
-                      type="button"
-                      onClick={handleRobotGreetingSpeak}
-                      className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-semibold text-xs transition-colors whitespace-nowrap shrink-0"
-                      title="Hear Athenyx's voice"
-                    >
-                      <Volume2 className="w-4 h-4 text-indigo-600" />
-                      <span>Hear Spoken Voice</span>
-                    </button>
                   </div>
 
                   {/* Daily Target Progress Strip */}
@@ -407,13 +900,13 @@ export default function App() {
                         style={{
                           width: `${Math.min(
                             100,
-                            (progress.minutesSpentToday / parentSettings.dailyGoalMinutes) * 100
+                            (progress.minutesSpentToday / (progress.dailyGoalMinutes || parentSettings.dailyGoalMinutes)) * 100
                           )}%`,
                         }}
                       />
                     </div>
                     <span className="tabular-nums">
-                      {progress.minutesSpentToday} / {parentSettings.dailyGoalMinutes}m
+                      {progress.minutesSpentToday} / {progress.dailyGoalMinutes || parentSettings.dailyGoalMinutes}m
                     </span>
                   </div>
                 </div>
@@ -445,7 +938,7 @@ export default function App() {
             <div className="bg-white p-6 rounded-3xl border border-slate-200/80 shadow-xs space-y-3">
               <GradeSelector
                 selectedGrade={selectedGrade}
-                onSelectGrade={(g) => setSelectedGrade(g)}
+                onSelectGrade={handleGradeChange}
               />
               <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
                 <span className="font-medium text-slate-700">{gradeInfo.tagline}</span>
@@ -478,6 +971,20 @@ export default function App() {
                     onClick={() => {
                       setSelectedSubject(subj.id);
                       setSelectedTopicSubject(subj);
+                      if (studentUid) {
+                        const act = {
+                          type: 'subject_explore' as const,
+                          subject: subj.id,
+                          grade: selectedGrade,
+                          title: `Explored ${subj.title}`,
+                          detail: `Opened Grade ${selectedGrade} ${subj.title} topics.`,
+                        };
+                        if (isDemoStudent) {
+                          demoLogActivity(studentUid, act);
+                        } else {
+                          void logStudentActivity(studentUid, act).catch(() => {});
+                        }
+                      }
                     }}
                     className="group bg-white p-6 rounded-2xl border border-slate-200/80 hover:border-slate-300 shadow-2xs hover:shadow-xs transition-all duration-200 cursor-pointer flex flex-col justify-between"
                   >
@@ -511,8 +1018,8 @@ export default function App() {
             {/* Practice Banner */}
             <div className="bg-slate-900 text-white rounded-3xl p-8 flex flex-col sm:flex-row items-center justify-between gap-6">
               <div className="space-y-1 text-center sm:text-left">
-                <div className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
-                  Interactive Assessment
+                <div className="text-xs font-semibold text-slate-400">
+                  Interactive Practice
                 </div>
                 <h3 className="text-xl font-bold text-white">
                   Test Your Knowledge with Athenyx
@@ -524,7 +1031,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => handleTabChange('quiz')}
-                className="px-6 py-3 bg-white hover:bg-slate-100 text-slate-900 font-semibold rounded-xl text-xs transition-colors shrink-0"
+                className="px-6 py-3 bg-white hover:bg-slate-100 text-slate-900 font-semibold rounded-xl text-xs transition-colors shrink-0 whitespace-nowrap"
               >
                 Start Practice Set
               </button>
@@ -577,7 +1084,7 @@ export default function App() {
               <div className="w-full mt-4">
                 <GradeSelector
                   selectedGrade={selectedGrade}
-                  onSelectGrade={(g) => setSelectedGrade(g)}
+                  onSelectGrade={handleGradeChange}
                   compact
                   className="w-full justify-center"
                 />
@@ -604,6 +1111,8 @@ export default function App() {
                 autoSpeakDefault={parentSettings.autoSpeakResponses}
                 pendingPrompt={pendingChatPrompt}
                 onPendingPromptConsumed={handlePendingPromptConsumed}
+                onChildMessageSent={handleChildMessageSent}
+                onRobotMessageComplete={handleRobotMessageComplete}
               />
             </div>
           </div>
@@ -632,7 +1141,7 @@ export default function App() {
               <div className="w-full mt-4">
                 <GradeSelector
                   selectedGrade={selectedGrade}
-                  onSelectGrade={(g) => setSelectedGrade(g)}
+                  onSelectGrade={handleGradeChange}
                   compact
                   className="w-full justify-center"
                 />
@@ -645,11 +1154,13 @@ export default function App() {
                 subject={selectedSubject}
                 onSubjectChange={(s) => setSelectedSubject(s)}
                 setRobotState={setRobotState}
-                onEarnStar={handleEarnStar}
+                onEarnStar={() => {}}
                 soundEnabled={parentSettings.soundEffectsEnabled}
                 onAskTutorAboutQuestion={(questionText) => {
                   launchChatWithPrompt(questionText);
                 }}
+                onQuizAnswer={handleQuizAnswer}
+                onQuizComplete={handleQuizComplete}
               />
             </div>
           </div>
@@ -683,12 +1194,22 @@ export default function App() {
         }}
       />
 
-      {/* Parent Center Modal */}
+      {/* Student Account / Link Code Modal */}
+      {userProfile && (
+        <StudentAccountModal
+          isOpen={isAccountModalOpen}
+          onClose={() => setIsAccountModalOpen(false)}
+          profile={userProfile}
+          onSignOut={handleSignOut}
+        />
+      )}
+
+      {/* Parent Settings Modal */}
       <ParentSettingsModal
         isOpen={isParentModalOpen}
         onClose={() => setIsParentModalOpen(false)}
         settings={parentSettings}
-        onUpdateSettings={(newSettings) => setParentSettings(newSettings)}
+        onUpdateSettings={handleUpdateParentSettings}
         onClearAllData={handleClearAllData}
       />
 
@@ -740,7 +1261,7 @@ export default function App() {
       <footer className="mt-auto py-6 border-t border-slate-200/80 bg-white text-center text-xs text-slate-500">
         <div className="max-w-7xl mx-auto px-6 flex flex-col sm:flex-row items-center justify-between gap-2">
           <span>Athenyx Tutor · Learn Anything. One Question at a Time.</span>
-          <span className="text-slate-400">COPPA compliant · Strict child-safe AI guardrails active</span>
+          <span className="text-slate-400">Child-safe learning · Live student, teacher & parent sync</span>
         </div>
       </footer>
     </div>

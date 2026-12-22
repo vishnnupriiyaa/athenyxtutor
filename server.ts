@@ -15,11 +15,20 @@ const PORT = process.env.PORT || 3000;
 app.use(express.json({ limit: '1mb' }));
 
 function resolveGeminiApiKey(): string | null {
-  const candidates = [process.env.GEMINI_API_KEY, process.env.GOOGLE_API_KEY];
+  const candidates = [
+    process.env.GEMINI_API_KEY,
+    process.env.GOOGLE_API_KEY,
+    process.env.VITE_GEMINI_API_KEY,
+  ];
   for (const raw of candidates) {
-    const trimmed = raw?.trim();
-    if (trimmed && trimmed !== 'MY_GEMINI_API_KEY') {
-      return trimmed;
+    if (!raw) continue;
+    const cleaned = raw
+      .trim()
+      .replace(/^GEMINI_API_KEY\s*=\s*/i, '')
+      .replace(/^["']|["']$/g, '')
+      .trim();
+    if (cleaned && cleaned !== 'MY_GEMINI_API_KEY') {
+      return cleaned;
     }
   }
   return null;
@@ -205,7 +214,7 @@ app.post('/api/tutor', async (req: Request, res: Response): Promise<void> => {
       );
       res.status(503).json({
         error:
-          'Athenyx cannot connect to the AI service right now. Please make sure the server is configured and try again.',
+          'Missing GEMINI_API_KEY on the server. Add GEMINI_API_KEY in Vercel Project Settings > Environment Variables (and redeploy), in AI Studio Settings > Secrets, or in your local .env file.',
       });
       return;
     }

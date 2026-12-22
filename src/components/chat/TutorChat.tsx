@@ -35,6 +35,8 @@ interface TutorChatProps {
   autoSpeakDefault?: boolean;
   pendingPrompt?: string | null;
   onPendingPromptConsumed?: () => void;
+  onChildMessageSent?: (text: string, subject: SubjectId, grade: GradeLevel) => void;
+  onRobotMessageComplete?: (text: string, subject: SubjectId, grade: GradeLevel) => void;
 }
 
 function getInitialMessagesForGrade(grade: GradeLevel): ChatMessage[] {
@@ -99,6 +101,8 @@ export const TutorChat: React.FC<TutorChatProps> = ({
   autoSpeakDefault = true,
   pendingPrompt,
   onPendingPromptConsumed,
+  onChildMessageSent,
+  onRobotMessageComplete,
 }) => {
   const [autoSpeakEnabled, setAutoSpeakEnabled] = useState(autoSpeakDefault);
   const [activeSpeakingMsgId, setActiveSpeakingMsgId] = useState<string | null>(null);
@@ -248,6 +252,7 @@ export const TutorChat: React.FC<TutorChatProps> = ({
         subject,
       };
       setMessages((prev) => [...prev, childMsg]);
+      onChildMessageSent?.(text, subject, grade);
     }
     setInputText('');
     setIsLoading(true);
@@ -405,6 +410,7 @@ export const TutorChat: React.FC<TutorChatProps> = ({
         }
 
         setStreamingMsgId(null);
+        onRobotMessageComplete?.(finalReply, subject, grade);
         if (soundEnabled) playSound.robotChirp();
         if (autoSpeakEnabled) {
           setActiveSpeakingMsgId(robotMsgId);
@@ -436,6 +442,7 @@ export const TutorChat: React.FC<TutorChatProps> = ({
         };
 
         setMessages((prev) => [...prev, robotMsg]);
+        onRobotMessageComplete?.(replyText, subject, grade);
         setRobotState('speaking');
         if (soundEnabled) playSound.robotChirp();
 
@@ -464,7 +471,7 @@ export const TutorChat: React.FC<TutorChatProps> = ({
       inFlightRef.current = false;
       abortControllerRef.current = null;
     }
-  }, [inputText, messages, grade, subject, soundEnabled, autoSpeakEnabled, onSpeakText, setRobotState]);
+  }, [inputText, messages, grade, subject, soundEnabled, autoSpeakEnabled, onSpeakText, setRobotState, onChildMessageSent, onRobotMessageComplete]);
 
   // Automatically send pending prompts launched from Dashboard, Curriculum cards, or Quiz review
   useEffect(() => {

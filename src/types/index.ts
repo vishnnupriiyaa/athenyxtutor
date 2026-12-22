@@ -80,3 +80,97 @@ export interface ParentSettings {
   strictSafetyFilter: boolean;
   studentNickname: string;
 }
+
+export type UserRole = 'student' | 'teacher' | 'parent';
+
+export interface UserProfile {
+  uid: string;
+  role: UserRole;
+  displayName: string;
+  email: string;
+  grade?: GradeLevel;
+  linkCode?: string;
+  label?: string;
+  createdAt?: any;
+  updatedAt?: any;
+}
+
+export interface StudentWorkspace {
+  studentUid: string;
+  displayName: string;
+  grade: GradeLevel;
+  linkCode: string;
+  starsEarned: number;
+  quizzesCompleted: number;
+  questionsAnswered: number;
+  correctAnswers: number;
+  minutesSpentToday: number;
+  dailyGoalMinutes: number;
+  lastActiveDate: string;
+  currentActivity: string;
+  masteredTopics: string[];
+  needsPractice: string[];
+  createdAt?: any;
+  updatedAt?: any;
+}
+
+export interface StudentWatcher {
+  studentUid: string;
+  watcherUid: string;
+  watcherName: string;
+  role: 'teacher' | 'parent';
+  linkCode: string;
+  label?: string;
+  createdAt?: any;
+}
+
+export interface LinkedStudentIndex {
+  studentUid: string;
+  displayName: string;
+  grade: GradeLevel;
+  linkCode: string;
+  linkedAt?: any;
+}
+
+export type ActivityType =
+  | 'chat_question'
+  | 'quiz_answer'
+  | 'quiz_complete'
+  | 'subject_explore'
+  | 'grade_change';
+
+export interface StudentActivity {
+  id?: string;
+  studentUid: string;
+  type: ActivityType;
+  subject: SubjectId;
+  grade: GradeLevel;
+  title: string;
+  detail: string;
+  isCorrect?: boolean;
+  score?: number;
+  total?: number;
+  createdAt?: any;
+}
+
+export interface TutorTranscriptMessage {
+  id?: string;
+  studentUid: string;
+  sender: 'child' | 'robot';
+  text: string;
+  subject: SubjectId;
+  grade: GradeLevel;
+  createdAt?: any;
+}
+
+export interface GuardianNote {
+  id?: string;
+  studentUid: string;
+  authorUid: string;
+  authorName: string;
+  authorRole: 'teacher' | 'parent';
+  text: string;
+  isRead: boolean;
+  createdAt?: any;
+}
+
