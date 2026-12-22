@@ -665,11 +665,11 @@ export default function App() {
     <div className="min-h-screen flex flex-col bg-[#f8fafc] text-slate-800">
       {/* Top Bar (3-zone contract) */}
       <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200/80">
-        <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between gap-8">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-14 md:h-16 flex items-center justify-between gap-4 md:gap-8">
           <button
             type="button"
             onClick={() => handleTabChange('home')}
-            className="text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0 hover:opacity-90 transition-opacity"
+            className="text-base sm:text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0 hover:opacity-90 transition-opacity"
           >
             Athenyx Tutor
           </button>
@@ -717,11 +717,11 @@ export default function App() {
             <button
               type="button"
               onClick={() => setIsAccountModalOpen(true)}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-xs font-semibold text-white transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 min-h-[38px] sm:min-h-0 rounded-lg bg-slate-900 hover:bg-slate-800 text-xs font-semibold text-white transition-colors whitespace-nowrap shrink-0"
             >
-              <UserCircle className="w-4 h-4" />
-              <span>
-                {userProfile.linkCode ? `Code: ${userProfile.linkCode}` : 'Account'}
+              <UserCircle className="w-4 h-4 shrink-0" />
+              <span className="font-mono tabular-nums">
+                {userProfile.linkCode ? userProfile.linkCode : 'Account'}
               </span>
             </button>
           </div>
@@ -729,7 +729,13 @@ export default function App() {
       </header>
 
       {/* Main Content Area */}
-      <main className="flex-1 max-w-7xl w-full mx-auto p-6 sm:p-8 flex flex-col">
+      <main
+        className={`flex-1 max-w-7xl w-full mx-auto flex flex-col ${
+          activeTab === 'chat'
+            ? 'p-2 sm:p-6 md:p-8 pb-[76px] md:pb-8'
+            : 'p-4 sm:p-6 md:p-8 pb-24 md:pb-8'
+        }`}
+      >
         {/* TAB 1: HOME DASHBOARD */}
         {activeTab === 'home' && (
           <div className="space-y-8 animate-fade-in">
@@ -833,17 +839,17 @@ export default function App() {
             </div>
 
             {/* Architectural Hero Banner */}
-            <div className="relative rounded-3xl bg-white border border-slate-200/80 p-8 sm:p-10 shadow-xs overflow-hidden">
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-center">
+            <div className="relative rounded-2xl sm:rounded-3xl bg-white border border-slate-200/80 p-5 sm:p-8 lg:p-10 shadow-xs overflow-hidden">
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-6 sm:gap-8 items-center">
                 {/* Left Text */}
-                <div className="md:col-span-7 space-y-5">
-                  <div className="text-xs font-semibold text-slate-500 flex items-center gap-2">
+                <div className="md:col-span-7 space-y-4 sm:space-y-5 order-2 md:order-1">
+                  <div className="text-xs font-semibold text-slate-500 flex flex-wrap items-center gap-2">
                     <span>Elementary AI Learning Companion</span>
                     <span className="text-slate-300">·</span>
                     <span className="text-indigo-600 font-semibold">Grades 1–5</span>
                   </div>
 
-                  <h1 className="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight leading-tight">
+                  <h1 className="text-2xl sm:text-4xl font-extrabold text-slate-900 tracking-tight leading-tight [text-wrap:balance]">
                     Hi, {greetingName}. What shall we learn today?
                   </h1>
 
@@ -852,18 +858,18 @@ export default function App() {
                   </p>
 
                   {/* Instant Ask Question Bar */}
-                  <form onSubmit={handleQuickQuestionSubmit} className="flex items-center gap-2 max-w-xl">
+                  <form onSubmit={handleQuickQuestionSubmit} className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 max-w-xl">
                     <input
                       type="text"
                       value={quickQuestion}
                       onChange={(e) => setQuickQuestion(e.target.value)}
-                      placeholder={`Ask a Grade ${selectedGrade} question (e.g., "Why is the sky blue?")`}
-                      className="flex-1 px-4 py-3 bg-slate-50/70 rounded-xl border border-slate-200 focus:bg-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-none text-sm text-slate-900 placeholder:text-slate-400"
+                      placeholder={`Ask a Grade ${selectedGrade} question...`}
+                      className="flex-1 min-w-0 px-4 py-3 min-h-[44px] bg-slate-50/70 rounded-xl border border-slate-200 focus:bg-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-none text-base sm:text-sm text-slate-900 placeholder:text-slate-400"
                     />
                     <button
                       type="submit"
                       disabled={!quickQuestion.trim()}
-                      className="inline-flex items-center gap-1.5 px-5 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 text-white font-semibold text-xs sm:text-sm transition-colors whitespace-nowrap shrink-0"
+                      className="inline-flex items-center justify-center gap-1.5 px-5 py-3 min-h-[44px] rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 text-white font-semibold text-sm transition-colors whitespace-nowrap shrink-0"
                     >
                       <span>Ask</span>
                       <Send className="w-3.5 h-3.5" />
@@ -871,30 +877,30 @@ export default function App() {
                   </form>
 
                   {/* Quick Actions */}
-                  <div className="flex flex-wrap items-center gap-3">
+                  <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
                     <button
                       type="button"
                       onClick={handleHeroVoiceClick}
-                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs sm:text-sm shadow-xs transition-colors whitespace-nowrap shrink-0"
+                      className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 sm:px-5 py-2.5 min-h-[44px] rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs sm:text-sm shadow-xs transition-colors whitespace-nowrap shrink-0"
                     >
-                      <Mic className="w-4 h-4 text-sky-300" />
+                      <Mic className="w-4 h-4 text-sky-300 shrink-0" />
                       <span>Talk to Athenyx</span>
                     </button>
 
                     <button
                       type="button"
                       onClick={() => handleTabChange('chat')}
-                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-white border border-slate-200 hover:border-slate-300 text-slate-800 font-semibold text-xs sm:text-sm transition-colors shadow-2xs whitespace-nowrap shrink-0"
+                      className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 sm:px-5 py-2.5 min-h-[44px] rounded-xl bg-white border border-slate-200 hover:border-slate-300 text-slate-800 font-semibold text-xs sm:text-sm transition-colors shadow-2xs whitespace-nowrap shrink-0"
                     >
-                      <MessageSquare className="w-4 h-4 text-slate-500" />
+                      <MessageSquare className="w-4 h-4 text-slate-500 shrink-0" />
                       <span>Open Tutor Chat</span>
                     </button>
                   </div>
 
                   {/* Daily Target Progress Strip */}
-                  <div className="pt-3 flex items-center gap-4 text-xs text-slate-500 border-t border-slate-100">
-                    <span className="font-medium text-slate-700">Daily Study Target:</span>
-                    <div className="flex-1 max-w-xs bg-slate-100 h-2 rounded-full overflow-hidden">
+                  <div className="pt-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-slate-500 border-t border-slate-100">
+                    <span className="font-medium text-slate-700 whitespace-nowrap">Daily Target:</span>
+                    <div className="flex-1 min-w-[100px] max-w-xs bg-slate-100 h-2 rounded-full overflow-hidden">
                       <div
                         className="bg-indigo-600 h-full rounded-full transition-all duration-300"
                         style={{
@@ -905,14 +911,14 @@ export default function App() {
                         }}
                       />
                     </div>
-                    <span className="tabular-nums">
+                    <span className="tabular-nums whitespace-nowrap">
                       {progress.minutesSpentToday} / {progress.dailyGoalMinutes || parentSettings.dailyGoalMinutes}m
                     </span>
                   </div>
                 </div>
 
                 {/* Right Robot Viewport */}
-                <div className="md:col-span-5 flex flex-col items-center justify-center p-4">
+                <div className="md:col-span-5 flex flex-col items-center justify-center p-1 sm:p-4 order-1 md:order-2">
                   <AthenyxRobot
                     state={robotState}
                     size="hero"
@@ -925,7 +931,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={handleRobotGreetingSpeak}
-                    className="mt-3 text-xs text-indigo-600 hover:text-indigo-800 font-semibold transition-colors flex items-center gap-1"
+                    className="mt-2 sm:mt-3 text-xs text-indigo-600 hover:text-indigo-800 font-semibold transition-colors flex items-center gap-1 min-h-[36px]"
                   >
                     <Volume2 className="w-3.5 h-3.5" />
                     <span>Tap Athenyx to Speak</span>
@@ -935,12 +941,12 @@ export default function App() {
             </div>
 
             {/* Grade Selector Strip */}
-            <div className="bg-white p-6 rounded-3xl border border-slate-200/80 shadow-xs space-y-3">
+            <div className="bg-white p-4 sm:p-6 rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-xs space-y-3">
               <GradeSelector
                 selectedGrade={selectedGrade}
                 onSelectGrade={handleGradeChange}
               />
-              <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+              <div className="pt-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-xs text-slate-500">
                 <span className="font-medium text-slate-700">{gradeInfo.tagline}</span>
                 <span className="hidden sm:inline text-slate-400">
                   Focus: {gradeInfo.focusAreas.slice(0, 3).join(' · ')}
@@ -949,22 +955,22 @@ export default function App() {
             </div>
 
             {/* Subject Exploration Section */}
-            <div className="space-y-4">
-              <div className="flex items-center justify-between px-1">
+            <div className="space-y-3.5 sm:space-y-4">
+              <div className="flex items-end justify-between gap-3 px-1">
                 <div>
-                  <h2 className="text-xl font-bold text-slate-900 tracking-tight">
+                  <h2 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">
                     Grade {selectedGrade} Subject Adventures
                   </h2>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    Select any curriculum card to view topics, practice challenges, or ask questions.
+                    Tap any subject to view topics, practice, or ask questions.
                   </p>
                 </div>
-                <span className="text-xs font-semibold text-slate-500">
+                <span className="hidden sm:inline text-xs font-semibold text-slate-500 whitespace-nowrap shrink-0">
                   8 Available Subjects
                 </span>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
                 {SUBJECTS.map((subj) => (
                   <div
                     key={subj.id}
@@ -986,10 +992,10 @@ export default function App() {
                         }
                       }
                     }}
-                    className="group bg-white p-6 rounded-2xl border border-slate-200/80 hover:border-slate-300 shadow-2xs hover:shadow-xs transition-all duration-200 cursor-pointer flex flex-col justify-between"
+                    className="group bg-white p-4 sm:p-6 rounded-2xl border border-slate-200/80 hover:border-slate-300 shadow-2xs hover:shadow-xs transition-all duration-200 cursor-pointer flex flex-col justify-between"
                   >
                     <div>
-                      <div className="flex items-center justify-between mb-4">
+                      <div className="flex items-center justify-between mb-3 sm:mb-4">
                         <span className="text-2xl p-2 rounded-xl bg-slate-50 group-hover:bg-slate-100 transition-colors">
                           {subj.icon}
                         </span>
@@ -1006,7 +1012,7 @@ export default function App() {
                       </p>
                     </div>
 
-                    <div className="mt-5 pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-semibold text-slate-700 group-hover:text-indigo-600">
+                    <div className="mt-4 sm:mt-5 pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-semibold text-slate-700 group-hover:text-indigo-600">
                       <span>Explore Curriculum</span>
                       <ArrowRight className="w-4 h-4 transform group-hover:translate-x-1 transition-transform" />
                     </div>
@@ -1016,22 +1022,22 @@ export default function App() {
             </div>
 
             {/* Practice Banner */}
-            <div className="bg-slate-900 text-white rounded-3xl p-8 flex flex-col sm:flex-row items-center justify-between gap-6">
+            <div className="bg-slate-900 text-white rounded-2xl sm:rounded-3xl p-6 sm:p-8 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-5 sm:gap-6">
               <div className="space-y-1 text-center sm:text-left">
                 <div className="text-xs font-semibold text-slate-400">
                   Interactive Practice
                 </div>
-                <h3 className="text-xl font-bold text-white">
+                <h3 className="text-lg sm:text-xl font-bold text-white">
                   Test Your Knowledge with Athenyx
                 </h3>
-                <p className="text-xs text-slate-300 max-w-lg">
+                <p className="text-xs text-slate-300 max-w-lg mx-auto sm:mx-0">
                   Complete questions curated for Grade {selectedGrade}. Athenyx provides hints and step-by-step explanations.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => handleTabChange('quiz')}
-                className="px-6 py-3 bg-white hover:bg-slate-100 text-slate-900 font-semibold rounded-xl text-xs transition-colors shrink-0 whitespace-nowrap"
+                className="w-full sm:w-auto px-6 py-3 min-h-[44px] bg-white hover:bg-slate-100 text-slate-900 font-semibold rounded-xl text-xs transition-colors shrink-0 whitespace-nowrap"
               >
                 Start Practice Set
               </button>
@@ -1041,8 +1047,8 @@ export default function App() {
 
         {/* TAB 2: AI TUTOR CHAT */}
         {activeTab === 'chat' && (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 flex-1 min-h-[640px]">
-            <div className="lg:col-span-4 bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs flex flex-col items-center justify-between text-center">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 lg:gap-6 flex-1 min-h-0 lg:min-h-[620px]">
+            <div className="hidden lg:flex lg:col-span-4 bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs flex-col items-center justify-between text-center">
               <div className="w-full">
                 <div className="flex items-center justify-between mb-4 text-xs font-semibold text-slate-500">
                   <span>AI Tutor Companion</span>
@@ -1091,37 +1097,50 @@ export default function App() {
               </div>
             </div>
 
-            <div className="lg:col-span-8 flex flex-col h-full min-h-[580px]">
-              <TutorChat
-                grade={selectedGrade}
-                subject={selectedSubject}
-                onSubjectChange={(s) => setSelectedSubject(s)}
-                robotState={robotState}
-                setRobotState={setRobotState}
-                isListening={isListening}
-                isSpeaking={isSpeaking}
-                voiceTranscript={voiceTranscript}
-                finalVoiceTrigger={finalVoiceTrigger}
-                onSpeakText={speakText}
-                onStopSpeaking={stopSpeaking}
-                voiceError={voiceError}
-                onStartListening={startListening}
-                onStopListening={stopListening}
-                soundEnabled={parentSettings.soundEffectsEnabled}
-                autoSpeakDefault={parentSettings.autoSpeakResponses}
-                pendingPrompt={pendingChatPrompt}
-                onPendingPromptConsumed={handlePendingPromptConsumed}
-                onChildMessageSent={handleChildMessageSent}
-                onRobotMessageComplete={handleRobotMessageComplete}
-              />
+            <div className="lg:col-span-8 flex flex-col h-[calc(100dvh-132px)] sm:h-[calc(100dvh-160px)] lg:h-[calc(100vh-180px)] lg:min-h-[580px] lg:max-h-[780px] min-h-[420px]">
+              {/* Mobile compact grade bar */}
+              <div className="lg:hidden flex items-center justify-between gap-2 px-1 pb-2">
+                <span className="text-[11px] font-semibold text-slate-500 whitespace-nowrap">
+                  Level
+                </span>
+                <GradeSelector
+                  selectedGrade={selectedGrade}
+                  onSelectGrade={handleGradeChange}
+                  compact
+                />
+              </div>
+              <div className="flex-1 min-h-0">
+                <TutorChat
+                  grade={selectedGrade}
+                  subject={selectedSubject}
+                  onSubjectChange={(s) => setSelectedSubject(s)}
+                  robotState={robotState}
+                  setRobotState={setRobotState}
+                  isListening={isListening}
+                  isSpeaking={isSpeaking}
+                  voiceTranscript={voiceTranscript}
+                  finalVoiceTrigger={finalVoiceTrigger}
+                  onSpeakText={speakText}
+                  onStopSpeaking={stopSpeaking}
+                  voiceError={voiceError}
+                  onStartListening={startListening}
+                  onStopListening={stopListening}
+                  soundEnabled={parentSettings.soundEffectsEnabled}
+                  autoSpeakDefault={parentSettings.autoSpeakResponses}
+                  pendingPrompt={pendingChatPrompt}
+                  onPendingPromptConsumed={handlePendingPromptConsumed}
+                  onChildMessageSent={handleChildMessageSent}
+                  onRobotMessageComplete={handleRobotMessageComplete}
+                />
+              </div>
             </div>
           </div>
         )}
 
         {/* TAB 3: PRACTICE & PLAY */}
         {activeTab === 'quiz' && (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 flex-1 min-h-[600px]">
-            <div className="lg:col-span-4 bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs flex flex-col items-center justify-between text-center order-2 lg:order-1">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-6 flex-1 min-h-0 lg:min-h-[600px]">
+            <div className="hidden lg:flex lg:col-span-4 bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs flex-col items-center justify-between text-center order-2 lg:order-1">
               <div className="w-full">
                 <div className="text-xs font-semibold text-slate-500 mb-2">
                   Athenyx Quiz Coach
@@ -1148,7 +1167,18 @@ export default function App() {
               </div>
             </div>
 
-            <div className="lg:col-span-8 flex flex-col order-1 lg:order-2">
+            <div className="lg:col-span-8 flex flex-col order-1 lg:order-2 gap-2.5">
+              {/* Mobile compact grade bar */}
+              <div className="lg:hidden flex items-center justify-between gap-2 px-1">
+                <span className="text-[11px] font-semibold text-slate-500 whitespace-nowrap">
+                  Level
+                </span>
+                <GradeSelector
+                  selectedGrade={selectedGrade}
+                  onSelectGrade={handleGradeChange}
+                  compact
+                />
+              </div>
               <InteractiveQuiz
                 grade={selectedGrade}
                 subject={selectedSubject}
@@ -1213,52 +1243,55 @@ export default function App() {
         onClearAllData={handleClearAllData}
       />
 
-      {/* Mobile Bottom Navigation */}
-      <div className="md:hidden sticky bottom-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 px-4 py-2 flex items-center justify-around text-xs">
+      {/* Mobile Fixed Bottom Navigation */}
+      <nav
+        aria-label="Primary navigation"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 px-2 pt-1.5 pb-safe grid grid-cols-4 items-center"
+      >
         <button
           type="button"
           onClick={() => handleTabChange('home')}
-          className={`flex flex-col items-center py-1 transition-colors ${
+          className={`flex flex-col items-center justify-center min-h-[48px] rounded-xl transition-colors ${
             activeTab === 'home' ? 'text-indigo-600 font-bold' : 'text-slate-500'
           }`}
         >
-          <Home className="w-4 h-4" />
-          <span className="text-[10px] mt-0.5">Home</span>
+          <Home className="w-5 h-5" />
+          <span className="text-[10px] mt-0.5 leading-none">Home</span>
         </button>
         <button
           type="button"
           onClick={() => handleTabChange('chat')}
-          className={`flex flex-col items-center py-1 transition-colors ${
+          className={`flex flex-col items-center justify-center min-h-[48px] rounded-xl transition-colors ${
             activeTab === 'chat' ? 'text-indigo-600 font-bold' : 'text-slate-500'
           }`}
         >
-          <MessageSquare className="w-4 h-4" />
-          <span className="text-[10px] mt-0.5">Tutor</span>
+          <MessageSquare className="w-5 h-5" />
+          <span className="text-[10px] mt-0.5 leading-none">Tutor</span>
         </button>
         <button
           type="button"
           onClick={() => handleTabChange('quiz')}
-          className={`flex flex-col items-center py-1 transition-colors ${
+          className={`flex flex-col items-center justify-center min-h-[48px] rounded-xl transition-colors ${
             activeTab === 'quiz' ? 'text-indigo-600 font-bold' : 'text-slate-500'
           }`}
         >
-          <Trophy className="w-4 h-4" />
-          <span className="text-[10px] mt-0.5">Practice</span>
+          <Trophy className="w-5 h-5" />
+          <span className="text-[10px] mt-0.5 leading-none">Practice</span>
         </button>
         <button
           type="button"
           onClick={() => handleTabChange('progress')}
-          className={`flex flex-col items-center py-1 transition-colors ${
+          className={`flex flex-col items-center justify-center min-h-[48px] rounded-xl transition-colors ${
             activeTab === 'progress' ? 'text-indigo-600 font-bold' : 'text-slate-500'
           }`}
         >
-          <BarChart3 className="w-4 h-4" />
-          <span className="text-[10px] mt-0.5">Progress</span>
+          <BarChart3 className="w-5 h-5" />
+          <span className="text-[10px] mt-0.5 leading-none">Progress</span>
         </button>
-      </div>
+      </nav>
 
-      {/* Clean Footer */}
-      <footer className="mt-auto py-6 border-t border-slate-200/80 bg-white text-center text-xs text-slate-500">
+      {/* Clean Footer (desktop) */}
+      <footer className="hidden md:block mt-auto py-6 border-t border-slate-200/80 bg-white text-center text-xs text-slate-500">
         <div className="max-w-7xl mx-auto px-6 flex flex-col sm:flex-row items-center justify-between gap-2">
           <span>Athenyx Tutor · Learn Anything. One Question at a Time.</span>
           <span className="text-slate-400">Child-safe learning · Live student, teacher & parent sync</span>

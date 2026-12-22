@@ -36,14 +36,14 @@ export const AthenyxRobot: React.FC<AthenyxRobotProps> = ({
     onClick?.();
   };
 
-  const sizeMap = {
-    sm: { width: 100, height: 120 },
-    md: { width: 150, height: 180 },
-    lg: { width: 210, height: 250 },
-    hero: { width: 260, height: 300 },
+  const sizeClassMap = {
+    sm: 'w-[84px] h-[100px] sm:w-[100px] sm:h-[120px]',
+    md: 'w-[116px] h-[138px] sm:w-[150px] sm:h-[180px]',
+    lg: 'w-[148px] h-[176px] sm:w-[190px] sm:h-[228px] lg:w-[210px] lg:h-[250px]',
+    hero: 'w-[164px] h-[190px] sm:w-[220px] sm:h-[254px] md:w-[260px] md:h-[300px]',
   };
 
-  const currentSize = sizeMap[size];
+  const currentSizeClass = sizeClassMap[size];
 
   const isListening = state === 'listening';
   const isThinking = state === 'thinking';
@@ -81,10 +81,9 @@ export const AthenyxRobot: React.FC<AthenyxRobotProps> = ({
       {/* Robot SVG Container */}
       <div
         onClick={handleClick}
-        className={`cursor-pointer transition-transform duration-300 hover:scale-[1.03] active:scale-[0.98] ${
+        className={`cursor-pointer transition-transform duration-300 hover:scale-[1.03] active:scale-[0.98] ${currentSizeClass} ${
           !isSleeping ? 'animate-float' : ''
         }`}
-        style={{ width: currentSize.width, height: currentSize.height }}
         title="Tap Athenyx to wave!"
       >
         <svg

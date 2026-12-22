@@ -22,35 +22,37 @@ export const CurriculumTopicModal: React.FC<CurriculumTopicModalProps> = ({
   if (!isOpen || !subject) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm animate-fade-in">
-      <div className="bg-white rounded-3xl shadow-xl max-w-xl w-full border border-slate-200 overflow-hidden flex flex-col max-h-[90vh]">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-900/40 backdrop-blur-sm animate-fade-in">
+      <div className="bg-white rounded-t-3xl sm:rounded-3xl shadow-xl max-w-xl w-full border border-slate-200 overflow-hidden flex flex-col max-h-[92dvh] sm:max-h-[90vh]">
+        <div className="sm:hidden w-10 h-1 bg-slate-200 rounded-full mx-auto mt-2.5 shrink-0" />
         {/* Header */}
-        <div className="px-6 py-5 border-b border-slate-100 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <span className="text-2xl p-2 rounded-xl bg-slate-50 border border-slate-100">
+        <div className="px-5 sm:px-6 py-4 sm:py-5 border-b border-slate-100 flex items-center justify-between shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="text-2xl p-2 rounded-xl bg-slate-50 border border-slate-100 shrink-0">
               {subject.icon}
             </span>
-            <div>
+            <div className="min-w-0">
               <div className="flex items-center gap-2 text-xs font-semibold text-slate-500">
                 <span>Curriculum Guide</span>
                 <span className="text-slate-300">·</span>
                 <span>Grade {grade}</span>
               </div>
-              <h2 className="text-lg font-bold text-slate-900">{subject.title}</h2>
+              <h2 className="text-lg font-bold text-slate-900 truncate">{subject.title}</h2>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
+            className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors shrink-0"
+            title="Close"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Content */}
-        <div className="p-6 overflow-y-auto space-y-6 flex-1 text-sm text-slate-700">
+        <div className="p-5 sm:p-6 overflow-y-auto space-y-5 sm:space-y-6 flex-1 text-sm text-slate-700">
           <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/60">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">
+            <h3 className="text-xs font-semibold text-slate-600 mb-1">
               Core Learning Focus
             </h3>
             <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
@@ -60,8 +62,8 @@ export const CurriculumTopicModal: React.FC<CurriculumTopicModalProps> = ({
 
           {/* Topics List */}
           <div className="space-y-2.5">
-            <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-              Curriculum Topics:
+            <h4 className="text-xs font-semibold text-slate-500">
+              Curriculum Topics
             </h4>
             {subject.topics.map((topic, i) => (
               <div
@@ -80,7 +82,7 @@ export const CurriculumTopicModal: React.FC<CurriculumTopicModalProps> = ({
                     onClose();
                     onStartChatWithPrompt(topic.sampleQuestion);
                   }}
-                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-600 hover:text-indigo-800 bg-indigo-50 hover:bg-indigo-100 px-3 py-1.5 rounded-lg transition-colors shrink-0 self-start sm:self-auto"
+                  className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-indigo-600 hover:text-indigo-800 bg-indigo-50 hover:bg-indigo-100 px-3.5 py-2 min-h-[40px] sm:min-h-0 rounded-lg transition-colors shrink-0 self-stretch sm:self-auto whitespace-nowrap"
                 >
                   <MessageSquare className="w-3.5 h-3.5" />
                   <span>Ask Athenyx</span>
@@ -91,11 +93,11 @@ export const CurriculumTopicModal: React.FC<CurriculumTopicModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="p-4 bg-slate-50 border-t border-slate-100 flex items-center justify-between">
+        <div className="p-4 pb-safe bg-slate-50 border-t border-slate-100 flex items-center justify-between shrink-0">
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 text-xs font-semibold text-slate-600 hover:text-slate-900"
+            className="px-4 py-2.5 min-h-[44px] text-xs font-semibold text-slate-600 hover:text-slate-900"
           >
             Dismiss
           </button>
@@ -105,7 +107,7 @@ export const CurriculumTopicModal: React.FC<CurriculumTopicModalProps> = ({
               onClose();
               onStartPractice();
             }}
-            className="px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs rounded-xl transition-colors flex items-center gap-1.5"
+            className="px-5 py-2.5 min-h-[44px] bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs rounded-xl transition-colors flex items-center gap-1.5 whitespace-nowrap"
           >
             <Play className="w-3.5 h-3.5 fill-white" />
             <span>Start Practice Set</span>

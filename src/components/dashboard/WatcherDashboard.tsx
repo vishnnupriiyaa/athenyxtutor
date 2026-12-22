@@ -331,8 +331,8 @@ export const WatcherDashboard: React.FC<WatcherDashboardProps> = ({
     <div className="min-h-screen flex flex-col bg-[#f8fafc] text-slate-800">
       {/* Top Bar (3-zone contract) */}
       <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200/80">
-        <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between gap-8">
-          <div className="text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-14 md:h-16 flex items-center justify-between gap-4 md:gap-8">
+          <div className="text-base sm:text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0">
             Athenyx Tutor
           </div>
 
@@ -361,7 +361,7 @@ export const WatcherDashboard: React.FC<WatcherDashboardProps> = ({
           <button
             type="button"
             onClick={onSignOut}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 px-3 sm:px-4 py-2 min-h-[38px] sm:min-h-0 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition-colors whitespace-nowrap shrink-0"
           >
             <LogOut className="w-3.5 h-3.5" />
             <span>Sign Out</span>
@@ -369,10 +369,23 @@ export const WatcherDashboard: React.FC<WatcherDashboardProps> = ({
         </div>
       </header>
 
-      <main className="flex-1 max-w-7xl w-full mx-auto p-6 sm:p-8 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      {/* Mobile role context strip */}
+      <div className="md:hidden px-4 py-2 bg-white border-b border-slate-200/70 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-slate-500">
+        <span className="font-semibold text-slate-900">{roleHeading}</span>
+        <span aria-hidden="true">·</span>
+        <span>{profile.displayName}</span>
+        {isDemo && (
+          <>
+            <span aria-hidden="true">·</span>
+            <span className="text-indigo-600 font-medium">Demo (live sync)</span>
+          </>
+        )}
+      </div>
+
+      <main className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 md:p-8 pb-safe grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-start">
         {/* Left Sidebar: Link Student & Student Roster */}
-        <aside className="lg:col-span-4 space-y-6">
-          <section className="bg-white rounded-3xl border border-slate-200 p-6 space-y-4">
+        <aside className="lg:col-span-4 space-y-4 sm:space-y-6">
+          <section className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200 p-5 sm:p-6 space-y-4">
             <div className="space-y-1">
               <h2 className="text-sm font-bold text-slate-900">Link a Student</h2>
               <p className="text-xs text-slate-500 leading-relaxed">
@@ -392,12 +405,12 @@ export const WatcherDashboard: React.FC<WatcherDashboardProps> = ({
                 onChange={(e) => setCodeInput(normalizeLinkCode(e.target.value))}
                 placeholder="e.g. K9M4R2"
                 maxLength={6}
-                className="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-none text-sm font-mono tracking-widest uppercase text-slate-900"
+                className="flex-1 min-w-0 px-3.5 py-2.5 min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-none text-base sm:text-sm font-mono tracking-widest uppercase text-slate-900"
               />
               <button
                 type="submit"
                 disabled={isLinking || codeInput.length !== 6}
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-40 text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 min-h-[44px] rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-40 text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
               >
                 <UserPlus className="w-3.5 h-3.5" />
                 <span>Link</span>
@@ -422,7 +435,7 @@ export const WatcherDashboard: React.FC<WatcherDashboardProps> = ({
             )}
           </section>
 
-          <section className="bg-white rounded-3xl border border-slate-200 p-6 space-y-4">
+          <section className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200 p-5 sm:p-6 space-y-4">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-bold text-slate-900">
                 {profile.role === 'teacher' ? 'Linked Students' : 'Your Children'}
@@ -448,20 +461,20 @@ export const WatcherDashboard: React.FC<WatcherDashboardProps> = ({
                   return (
                     <div
                       key={stu.studentUid}
-                      className={`py-3 flex items-center justify-between gap-2 ${
+                      className={`py-2.5 flex items-center justify-between gap-2 ${
                         active ? 'text-indigo-700' : 'text-slate-800'
                       }`}
                     >
                       <button
                         type="button"
                         onClick={() => setSelectedStudentUid(stu.studentUid)}
-                        className="flex-1 text-left px-3 py-2 rounded-xl transition-colors hover:bg-slate-50"
+                        className="flex-1 min-w-0 text-left px-3 py-2.5 min-h-[48px] rounded-xl transition-colors hover:bg-slate-50"
                         style={active ? { backgroundColor: '#eef2ff' } : undefined}
                       >
                         <div className="text-sm font-semibold text-slate-900 truncate">
                           {stu.displayName}
                         </div>
-                        <div className="text-xs text-slate-500 tabular-nums">
+                        <div className="text-xs text-slate-500 tabular-nums truncate">
                           Grade {stu.grade} · Code {stu.linkCode}
                         </div>
                       </button>
@@ -469,7 +482,7 @@ export const WatcherDashboard: React.FC<WatcherDashboardProps> = ({
                       <button
                         type="button"
                         onClick={() => handleUnlink(stu.studentUid)}
-                        className="p-2 text-slate-400 hover:text-rose-600 rounded-lg transition-colors"
+                        className="min-w-[40px] min-h-[40px] flex items-center justify-center text-slate-400 hover:text-rose-600 rounded-lg transition-colors shrink-0"
                         title="Unlink student"
                       >
                         <Trash2 className="w-4 h-4" />
@@ -483,9 +496,9 @@ export const WatcherDashboard: React.FC<WatcherDashboardProps> = ({
         </aside>
 
         {/* Main Content: Live Student Monitoring */}
-        <section className="lg:col-span-8 space-y-6">
+        <section className="lg:col-span-8 space-y-4 sm:space-y-6">
           {!selectedStudentUid ? (
-            <div className="bg-white rounded-3xl border border-slate-200 p-10 text-center space-y-3">
+            <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200 p-8 sm:p-10 text-center space-y-3">
               <div className="w-12 h-12 rounded-2xl bg-slate-100 text-slate-500 flex items-center justify-center mx-auto">
                 <BookOpen className="w-6 h-6" />
               </div>
@@ -497,7 +510,7 @@ export const WatcherDashboard: React.FC<WatcherDashboardProps> = ({
               </p>
             </div>
           ) : accessDenied ? (
-            <div className="bg-white rounded-3xl border border-amber-200 p-8 space-y-4">
+            <div className="bg-white rounded-2xl sm:rounded-3xl border border-amber-200 p-6 sm:p-8 space-y-4">
               <div className="flex items-start gap-3">
                 <AlertCircle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
                 <div className="space-y-1">
@@ -512,15 +525,15 @@ export const WatcherDashboard: React.FC<WatcherDashboardProps> = ({
               <button
                 type="button"
                 onClick={() => handleUnlink(selectedStudentUid)}
-                className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                className="px-4 py-2.5 min-h-[44px] rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50"
               >
                 Remove from list
               </button>
             </div>
           ) : !workspace ? (
-            <div className="bg-white rounded-3xl border border-slate-200 p-8 space-y-4">
+            <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200 p-6 sm:p-8 space-y-4">
               <div className="h-6 w-48 bg-slate-100 rounded animate-pulse" />
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
                 {[1, 2, 3, 4].map((i) => (
                   <div key={i} className="h-20 bg-slate-100 rounded-2xl animate-pulse" />
                 ))}
@@ -529,19 +542,19 @@ export const WatcherDashboard: React.FC<WatcherDashboardProps> = ({
           ) : (
             <>
               {/* Student Header & Live Stats */}
-              <div className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 space-y-6">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-100">
+              <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200 p-5 sm:p-8 space-y-5 sm:space-y-6">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 pb-4 sm:pb-5 border-b border-slate-100">
                   <div className="space-y-1">
-                    <div className="text-xs text-slate-500 flex items-center gap-2">
+                    <div className="text-xs text-slate-500 flex flex-wrap items-center gap-x-2 gap-y-0.5">
                       <span>Grade {workspace.grade}</span>
                       <span aria-hidden="true">·</span>
                       <span className="font-mono tabular-nums">
                         Code {workspace.linkCode}
                       </span>
                       <span aria-hidden="true">·</span>
-                      <span>Last active {formatTime(workspace.updatedAt)}</span>
+                      <span>Active {formatTime(workspace.updatedAt)}</span>
                     </div>
-                    <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
+                    <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
                       {workspace.displayName}
                     </h1>
                   </div>
@@ -555,77 +568,80 @@ export const WatcherDashboard: React.FC<WatcherDashboardProps> = ({
                 </div>
 
                 {/* Single-level KPI grid */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                  <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/70">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
+                  <div className="p-3.5 sm:p-4 rounded-2xl bg-slate-50 border border-slate-200/70">
                     <div className="text-xs text-slate-500">Stars Earned</div>
-                    <div className="text-2xl font-bold text-slate-900 tabular-nums mt-1">
+                    <div className="text-xl sm:text-2xl font-bold text-slate-900 tabular-nums mt-1">
                       {workspace.starsEarned}
                     </div>
                   </div>
-                  <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/70">
+                  <div className="p-3.5 sm:p-4 rounded-2xl bg-slate-50 border border-slate-200/70">
                     <div className="text-xs text-slate-500">Quizzes Done</div>
-                    <div className="text-2xl font-bold text-slate-900 tabular-nums mt-1">
+                    <div className="text-xl sm:text-2xl font-bold text-slate-900 tabular-nums mt-1">
                       {workspace.quizzesCompleted}
                     </div>
                   </div>
-                  <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/70">
+                  <div className="p-3.5 sm:p-4 rounded-2xl bg-slate-50 border border-slate-200/70">
                     <div className="text-xs text-slate-500">Quiz Accuracy</div>
-                    <div className="text-2xl font-bold text-slate-900 tabular-nums mt-1">
+                    <div className="text-xl sm:text-2xl font-bold text-slate-900 tabular-nums mt-1">
                       {accuracy}%
                     </div>
                   </div>
-                  <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/70">
+                  <div className="p-3.5 sm:p-4 rounded-2xl bg-slate-50 border border-slate-200/70">
                     <div className="text-xs text-slate-500">Minutes Today</div>
-                    <div className="text-2xl font-bold text-slate-900 tabular-nums mt-1">
+                    <div className="text-xl sm:text-2xl font-bold text-slate-900 tabular-nums mt-1">
                       {workspace.minutesSpentToday}/{workspace.dailyGoalMinutes}m
                     </div>
                   </div>
                 </div>
 
-                {/* Segmented Tabs */}
-                <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-xl w-fit">
+                {/* Segmented Tabs (full width scrollable on mobile) */}
+                <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-xl w-full sm:w-fit overflow-x-auto no-scrollbar">
                   <button
                     type="button"
                     onClick={() => setDetailTab('activity')}
-                    className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                    className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3 sm:px-3.5 py-2 min-h-[40px] sm:min-h-0 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
                       detailTab === 'activity'
                         ? 'bg-white text-slate-900 shadow-xs'
                         : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
-                    <Activity className="w-3.5 h-3.5" />
-                    <span>Live Activity</span>
+                    <Activity className="w-3.5 h-3.5 shrink-0" />
+                    <span className="sm:hidden">Activity</span>
+                    <span className="hidden sm:inline">Live Activity</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setDetailTab('transcript')}
-                    className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                    className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3 sm:px-3.5 py-2 min-h-[40px] sm:min-h-0 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
                       detailTab === 'transcript'
                         ? 'bg-white text-slate-900 shadow-xs'
                         : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
-                    <MessageSquare className="w-3.5 h-3.5" />
-                    <span>Tutor Transcript</span>
+                    <MessageSquare className="w-3.5 h-3.5 shrink-0" />
+                    <span className="sm:hidden">Transcript</span>
+                    <span className="hidden sm:inline">Tutor Transcript</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setDetailTab('notes')}
-                    className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                    className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3 sm:px-3.5 py-2 min-h-[40px] sm:min-h-0 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
                       detailTab === 'notes'
                         ? 'bg-white text-slate-900 shadow-xs'
                         : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
-                    <Target className="w-3.5 h-3.5" />
-                    <span>Notes & Goals</span>
+                    <Target className="w-3.5 h-3.5 shrink-0" />
+                    <span className="sm:hidden">Goals</span>
+                    <span className="hidden sm:inline">Notes & Goals</span>
                   </button>
                 </div>
               </div>
 
               {/* Tab Content */}
               {detailTab === 'activity' && (
-                <div className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 space-y-4">
+                <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200 p-5 sm:p-8 space-y-4">
                   <h2 className="text-base font-bold text-slate-900">
                     Recent Learning Activity
                   </h2>
@@ -636,9 +652,9 @@ export const WatcherDashboard: React.FC<WatcherDashboardProps> = ({
                   ) : (
                     <div className="divide-y divide-slate-100">
                       {activities.map((item) => (
-                        <div key={item.id} className="py-3.5 flex items-start justify-between gap-4">
+                        <div key={item.id} className="py-3.5 flex flex-col sm:flex-row sm:items-start justify-between gap-1.5 sm:gap-4">
                           <div className="space-y-1 min-w-0">
-                            <div className="text-xs text-slate-500 flex items-center gap-2">
+                            <div className="text-xs text-slate-500 flex flex-wrap items-center gap-x-2 gap-y-0.5">
                               <span>{getSubjectTitle(item.subject)}</span>
                               <span aria-hidden="true">·</span>
                               <span>Grade {item.grade}</span>
@@ -680,13 +696,13 @@ export const WatcherDashboard: React.FC<WatcherDashboardProps> = ({
               )}
 
               {detailTab === 'transcript' && (
-                <div className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 space-y-4">
+                <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200 p-5 sm:p-8 space-y-4">
                   <div className="flex items-center justify-between">
                     <h2 className="text-base font-bold text-slate-900">
                       AI Tutor Conversation Log
                     </h2>
                     <span className="text-xs text-slate-500 tabular-nums">
-                      {messages.length} messages
+                      {messages.length} msgs
                     </span>
                   </div>
 
@@ -703,7 +719,7 @@ export const WatcherDashboard: React.FC<WatcherDashboardProps> = ({
                             key={msg.id}
                             className={`flex flex-col ${isChild ? 'items-end' : 'items-start'}`}
                           >
-                            <div className="text-[11px] text-slate-400 mb-1 flex items-center gap-1.5">
+                            <div className="text-[11px] text-slate-400 mb-1 flex flex-wrap items-center gap-x-1.5">
                               <span>
                                 {isChild ? workspace.displayName : 'Athenyx Tutor'}
                               </span>
@@ -713,7 +729,7 @@ export const WatcherDashboard: React.FC<WatcherDashboardProps> = ({
                               <span className="tabular-nums">{formatTime(msg.createdAt)}</span>
                             </div>
                             <div
-                              className={`max-w-[85%] p-4 rounded-2xl text-sm leading-relaxed whitespace-pre-wrap ${
+                              className={`max-w-[92%] sm:max-w-[85%] p-3.5 sm:p-4 rounded-2xl text-sm leading-relaxed whitespace-pre-wrap break-words ${
                                 isChild
                                   ? 'bg-slate-900 text-white rounded-tr-sm'
                                   : 'bg-slate-50 text-slate-800 border border-slate-200 rounded-tl-sm'
@@ -730,15 +746,15 @@ export const WatcherDashboard: React.FC<WatcherDashboardProps> = ({
               )}
 
               {detailTab === 'notes' && (
-                <div className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 space-y-8">
+                <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200 p-5 sm:p-8 space-y-6 sm:space-y-8">
                   {/* Adjust Daily Goal */}
                   <div className="space-y-3 pb-6 border-b border-slate-100">
-                    <div className="flex items-center justify-between text-xs">
+                    <div className="flex items-center justify-between gap-2 text-xs">
                       <span className="font-bold text-slate-900 text-sm">
                         Daily Learning Goal
                       </span>
-                      <span className="font-semibold text-indigo-700 tabular-nums">
-                        {goalDraft} minutes per day
+                      <span className="font-semibold text-indigo-700 tabular-nums whitespace-nowrap">
+                        {goalDraft} min / day
                       </span>
                     </div>
                     <input
@@ -748,9 +764,9 @@ export const WatcherDashboard: React.FC<WatcherDashboardProps> = ({
                       step={5}
                       value={goalDraft}
                       onChange={(e) => setGoalDraft(Number(e.target.value))}
-                      className="w-full accent-indigo-600"
+                      className="w-full accent-indigo-600 h-2"
                     />
-                    <div className="flex items-center justify-between">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                       <span className="text-xs text-slate-500">
                         {goalSavedMsg || 'Updates the student dashboard right away.'}
                       </span>
@@ -758,7 +774,7 @@ export const WatcherDashboard: React.FC<WatcherDashboardProps> = ({
                         type="button"
                         disabled={savingGoal}
                         onClick={handleSaveGoal}
-                        className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition-colors disabled:opacity-50 whitespace-nowrap shrink-0"
+                        className="w-full sm:w-auto px-4 py-2.5 min-h-[44px] sm:min-h-0 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition-colors disabled:opacity-50 whitespace-nowrap shrink-0"
                       >
                         {savingGoal ? 'Saving...' : 'Save Goal'}
                       </button>
@@ -770,22 +786,22 @@ export const WatcherDashboard: React.FC<WatcherDashboardProps> = ({
                     <h2 className="text-sm font-bold text-slate-900">
                       Send an Encouraging Note or Study Prompt
                     </h2>
-                    <form onSubmit={handleSendNote} className="flex items-center gap-2">
+                    <form onSubmit={handleSendNote} className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
                       <input
                         type="text"
                         maxLength={500}
                         value={noteInput}
                         onChange={(e) => setNoteInput(e.target.value)}
                         placeholder={`Write a message for ${workspace.displayName}...`}
-                        className="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-none text-sm text-slate-900"
+                        className="flex-1 min-w-0 px-4 py-2.5 min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-none text-base sm:text-sm text-slate-900"
                       />
                       <button
                         type="submit"
                         disabled={sendingNote || !noteInput.trim()}
-                        className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
+                        className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 min-h-[44px] rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
                       >
                         <Send className="w-3.5 h-3.5" />
-                        <span>Send</span>
+                        <span>Send Note</span>
                       </button>
                     </form>
 
@@ -797,7 +813,7 @@ export const WatcherDashboard: React.FC<WatcherDashboardProps> = ({
                       <div className="divide-y divide-slate-100 pt-2">
                         {notes.map((n) => (
                           <div key={n.id} className="py-3 space-y-1">
-                            <div className="text-xs text-slate-500 flex items-center justify-between gap-2">
+                            <div className="text-xs text-slate-500 flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
                               <span>
                                 {n.authorName} ·{' '}
                                 {n.authorRole === 'teacher' ? 'Teacher' : 'Parent'}
@@ -806,7 +822,7 @@ export const WatcherDashboard: React.FC<WatcherDashboardProps> = ({
                                 {n.isRead ? 'Read' : 'Unread'} · {formatTime(n.createdAt)}
                               </span>
                             </div>
-                            <p className="text-sm text-slate-800">{n.text}</p>
+                            <p className="text-sm text-slate-800 break-words">{n.text}</p>
                           </div>
                         ))}
                       </div>

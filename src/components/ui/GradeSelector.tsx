@@ -34,7 +34,7 @@ export const GradeSelector: React.FC<GradeSelectorProps> = ({
               key={grade}
               type="button"
               onClick={() => onSelectGrade(grade)}
-              className={`px-3 py-1 text-xs font-semibold rounded-lg transition-all duration-200 ${
+              className={`px-3 py-1.5 min-h-[34px] text-xs font-semibold rounded-lg transition-all duration-200 tabular-nums whitespace-nowrap ${
                 isSelected
                   ? 'bg-white text-slate-900 shadow-xs'
                   : 'text-slate-500 hover:text-slate-900'
@@ -50,12 +50,12 @@ export const GradeSelector: React.FC<GradeSelectorProps> = ({
 
   return (
     <div className={`w-full ${className}`}>
-      <div className="flex items-center justify-between mb-3 px-1 text-xs text-slate-500">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-0.5 sm:gap-2 mb-3 px-1 text-xs text-slate-500">
         <span className="font-semibold text-slate-700 tracking-tight">Active Curriculum Level</span>
-        <span className="font-normal text-slate-400">Vocabulary & reasoning automatically calibrated</span>
+        <span className="font-normal text-slate-400">Vocabulary & reasoning calibrated</span>
       </div>
 
-      <div className="grid grid-cols-5 gap-2 sm:gap-3 p-1.5 bg-slate-100/80 rounded-2xl border border-slate-200/70">
+      <div className="grid grid-cols-5 gap-1.5 sm:gap-3 p-1.5 bg-slate-100/80 rounded-2xl border border-slate-200/70">
         {grades.map((grade) => {
           const isSelected = selectedGrade === grade;
           const info = GRADE_DATA[grade];
@@ -65,17 +65,19 @@ export const GradeSelector: React.FC<GradeSelectorProps> = ({
               key={grade}
               type="button"
               onClick={() => onSelectGrade(grade)}
-              className={`flex flex-col items-center justify-center py-2.5 px-2 rounded-xl text-center transition-all duration-200 ${
+              className={`flex flex-col items-center justify-center py-2.5 px-1 sm:px-2 min-h-[54px] rounded-xl text-center transition-all duration-200 ${
                 isSelected
                   ? 'bg-white text-slate-900 shadow-xs border border-slate-200/60'
                   : 'text-slate-600 hover:text-slate-900 hover:bg-white/50'
               }`}
             >
-              <span className="text-xs sm:text-sm font-bold tracking-tight">
-                {info.label}
+              <span className="text-xs sm:text-sm font-bold tracking-tight whitespace-nowrap">
+                <span className="sm:hidden">G{grade}</span>
+                <span className="hidden sm:inline">{info.label}</span>
               </span>
-              <span className="text-[10px] sm:text-[11px] text-slate-400 mt-0.5 font-medium tabular-nums">
-                {info.ageRange}
+              <span className="text-[10px] sm:text-[11px] text-slate-400 mt-0.5 font-medium tabular-nums whitespace-nowrap">
+                <span className="sm:hidden">{info.ageRange.replace('Ages ', '')}</span>
+                <span className="hidden sm:inline">{info.ageRange}</span>
               </span>
             </button>
           );

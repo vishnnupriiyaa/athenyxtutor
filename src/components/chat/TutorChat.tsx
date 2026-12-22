@@ -521,25 +521,28 @@ export const TutorChat: React.FC<TutorChatProps> = ({
   const currentSubjectMeta = SUBJECTS.find((s) => s.id === subject) || SUBJECTS[0];
 
   return (
-    <div className="flex flex-col h-full bg-white rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden">
+    <div className="flex flex-col h-full bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden">
       {/* Top Header Bar */}
-      <div className="px-6 py-4 bg-white border-b border-slate-100 flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-xl bg-slate-100 flex items-center justify-center text-sm font-semibold text-slate-700">
+      <div className="px-3.5 sm:px-6 py-3 sm:py-4 bg-white border-b border-slate-100 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+          <div className="w-8 h-8 rounded-xl bg-slate-100 flex items-center justify-center text-sm font-semibold text-slate-700 shrink-0">
             🤖
           </div>
-          <div>
-            <div className="flex items-center gap-2 text-xs font-semibold text-slate-800">
-              <span>Athenyx Tutor</span>
-              <span className="text-slate-300">·</span>
-              <span className="text-slate-500 font-normal">Grade {grade}</span>
-              <span className="text-slate-300">·</span>
-              <span className="text-slate-500 font-normal">{currentSubjectMeta.title}</span>
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5 sm:gap-2 text-xs font-semibold text-slate-800 truncate">
+              <span className="truncate">Athenyx Tutor</span>
+              <span className="text-slate-300 hidden sm:inline">·</span>
+              <span className="text-slate-500 font-normal hidden sm:inline">Grade {grade}</span>
+              <span className="text-slate-300 hidden sm:inline">·</span>
+              <span className="text-slate-500 font-normal truncate hidden sm:inline">{currentSubjectMeta.title}</span>
+            </div>
+            <div className="sm:hidden text-[11px] text-slate-500 truncate">
+              Grade {grade} · {currentSubjectMeta.title}
             </div>
           </div>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
           <button
             type="button"
             onClick={() => {
@@ -549,7 +552,7 @@ export const TutorChat: React.FC<TutorChatProps> = ({
                 onStopSpeaking();
               }
             }}
-            className={`flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+            className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 min-h-[36px] sm:min-h-0 rounded-lg text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
               autoSpeakEnabled
                 ? 'bg-indigo-50 text-indigo-700 hover:bg-indigo-100'
                 : 'bg-slate-100 text-slate-500 hover:bg-slate-200'
@@ -558,13 +561,15 @@ export const TutorChat: React.FC<TutorChatProps> = ({
           >
             {autoSpeakEnabled ? (
               <>
-                <Volume2 className="w-3.5 h-3.5 text-indigo-600" />
-                <span>Voice: Active</span>
+                <Volume2 className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+                <span className="hidden sm:inline">Voice: Active</span>
+                <span className="sm:hidden">Voice</span>
               </>
             ) : (
               <>
-                <VolumeX className="w-3.5 h-3.5 text-slate-400" />
-                <span>Voice: Muted</span>
+                <VolumeX className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                <span className="hidden sm:inline">Voice: Muted</span>
+                <span className="sm:hidden">Muted</span>
               </>
             )}
           </button>
@@ -573,7 +578,7 @@ export const TutorChat: React.FC<TutorChatProps> = ({
             <button
               onClick={onStopSpeaking}
               type="button"
-              className="px-3 py-1 text-xs font-medium text-rose-600 bg-rose-50 hover:bg-rose-100 rounded-lg transition-colors flex items-center gap-1.5 animate-pulse whitespace-nowrap shrink-0"
+              className="px-2.5 sm:px-3 py-1.5 min-h-[36px] sm:min-h-0 text-xs font-medium text-rose-600 bg-rose-50 hover:bg-rose-100 rounded-lg transition-colors flex items-center gap-1.5 animate-pulse whitespace-nowrap shrink-0"
               title="Stop speaking"
             >
               <span className="flex items-center gap-0.5">
@@ -581,14 +586,15 @@ export const TutorChat: React.FC<TutorChatProps> = ({
                 <span className="w-0.5 h-3.5 bg-rose-500 animate-bounce [animation-delay:0.1s]" />
                 <span className="w-0.5 h-2 bg-rose-500 animate-bounce [animation-delay:0.2s]" />
               </span>
-              <span>Stop Audio</span>
+              <span className="hidden sm:inline">Stop Audio</span>
+              <span className="sm:hidden">Stop</span>
             </button>
           )}
 
           <button
             type="button"
             onClick={handleClearChat}
-            className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors"
+            className="p-2 min-w-[36px] min-h-[36px] sm:min-w-0 sm:min-h-0 sm:p-1.5 flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors"
             title="Start fresh conversation"
           >
             <RotateCcw className="w-4 h-4" />
@@ -598,29 +604,29 @@ export const TutorChat: React.FC<TutorChatProps> = ({
 
       {/* Voice Status Alert */}
       {isListening && (
-        <div className="bg-sky-50 text-sky-800 border-b border-sky-100 px-6 py-2.5 text-xs font-medium flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <span className="w-2 h-2 bg-sky-500 rounded-full animate-ping" />
-            <span>Athenyx is listening... Speak your question clearly!</span>
+        <div className="bg-sky-50 text-sky-800 border-b border-sky-100 px-3.5 sm:px-6 py-2.5 text-xs font-medium flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="w-2 h-2 bg-sky-500 rounded-full animate-ping shrink-0" />
+            <span className="truncate">Listening... speak your question!</span>
           </div>
           <button
             onClick={onStopListening}
-            className="text-xs bg-white text-sky-700 font-semibold px-2.5 py-1 rounded-md border border-sky-200 hover:bg-sky-50 whitespace-nowrap shrink-0"
+            className="text-xs bg-white text-sky-700 font-semibold px-3 py-1.5 rounded-md border border-sky-200 hover:bg-sky-50 whitespace-nowrap shrink-0"
           >
-            Done Speaking
+            Done
           </button>
         </div>
       )}
 
       {voiceError && (
-        <div className="bg-amber-50 text-amber-900 border-b border-amber-200 px-6 py-2 text-xs flex items-center justify-between">
-          <div className="flex items-center gap-2">
+        <div className="bg-amber-50 text-amber-900 border-b border-amber-200 px-3.5 sm:px-6 py-2 text-xs flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
             <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
             <span>{voiceError}</span>
           </div>
           <button
             onClick={() => inputRef.current?.focus()}
-            className="text-indigo-700 underline font-semibold ml-2 whitespace-nowrap shrink-0"
+            className="text-indigo-700 underline font-semibold whitespace-nowrap shrink-0"
           >
             Use Keyboard
           </button>
@@ -628,8 +634,8 @@ export const TutorChat: React.FC<TutorChatProps> = ({
       )}
 
       {/* Subject Filter Bar */}
-      <div className="px-6 py-2.5 bg-slate-50/70 border-b border-slate-100 flex items-center gap-2 overflow-x-auto no-scrollbar">
-        <span className="text-xs font-medium text-slate-400 shrink-0">Subject:</span>
+      <div className="px-3.5 sm:px-6 py-2 bg-slate-50/70 border-b border-slate-100 flex items-center gap-2 overflow-x-auto no-scrollbar">
+        <span className="text-[11px] sm:text-xs font-medium text-slate-400 shrink-0">Subject:</span>
         <div className="flex items-center gap-1">
           {SUBJECTS.map((s) => {
             const isActive = s.id === subject;
@@ -638,7 +644,7 @@ export const TutorChat: React.FC<TutorChatProps> = ({
                 key={s.id}
                 type="button"
                 onClick={() => onSubjectChange(s.id)}
-                className={`px-3 py-1 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 transition-colors flex items-center gap-1.5 ${
+                className={`px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 transition-colors flex items-center gap-1.5 ${
                   isActive
                     ? 'bg-white text-slate-900 shadow-xs border border-slate-200/80 font-semibold'
                     : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
@@ -653,7 +659,7 @@ export const TutorChat: React.FC<TutorChatProps> = ({
       </div>
 
       {/* Messages Scroll Area */}
-      <div className="flex-1 overflow-y-auto p-6 space-y-6">
+      <div className="flex-1 overflow-y-auto p-3.5 sm:p-6 space-y-4 sm:space-y-6">
         {messages.map((message) => {
           const isRobot = message.sender === 'robot';
           const isCurrentlySpeakingThis = activeSpeakingMsgId === message.id && isSpeaking;
@@ -665,12 +671,12 @@ export const TutorChat: React.FC<TutorChatProps> = ({
               className={`flex flex-col ${isRobot ? 'items-start' : 'items-end'}`}
             >
               <div
-                className={`flex gap-3 max-w-[88%] sm:max-w-[80%] ${
+                className={`flex gap-2 sm:gap-3 max-w-[94%] sm:max-w-[82%] ${
                   isRobot ? 'flex-row' : 'flex-row-reverse'
                 }`}
               >
                 <div
-                  className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 text-xs font-medium select-none ${
+                  className={`hidden sm:flex w-7 h-7 rounded-lg items-center justify-center shrink-0 text-xs font-medium select-none ${
                     isRobot ? 'bg-slate-100 text-slate-700' : 'bg-slate-800 text-slate-200'
                   }`}
                 >
@@ -678,7 +684,7 @@ export const TutorChat: React.FC<TutorChatProps> = ({
                 </div>
 
                 <div
-                  className={`p-4 rounded-2xl text-sm leading-relaxed transition-all ${
+                  className={`p-3.5 sm:p-4 rounded-2xl text-sm leading-relaxed transition-all break-words min-w-0 ${
                     isRobot
                       ? `bg-slate-50/90 text-slate-800 border rounded-tl-sm ${
                           isCurrentlySpeakingThis
@@ -696,22 +702,22 @@ export const TutorChat: React.FC<TutorChatProps> = ({
                   </p>
 
                   {isRobot && !isCurrentlyStreamingThis && (
-                    <div className="mt-3 pt-2.5 border-t border-slate-200/60 flex items-center justify-between text-xs text-slate-500">
-                      <div className="flex items-center gap-1.5">
+                    <div className="mt-3 pt-2.5 border-t border-slate-200/60 flex items-center justify-between gap-2 text-xs text-slate-500">
+                      <div className="flex items-center gap-1.5 min-w-0">
                         {isCurrentlySpeakingThis ? (
                           <span className="flex items-center gap-1 text-indigo-600 font-semibold text-[11px]">
                             <span className="w-1.5 h-1.5 rounded-full bg-indigo-600 animate-ping" />
-                            <span>Speaking now</span>
+                            <span>Speaking</span>
                           </span>
                         ) : (
-                          <span className="text-[11px] font-medium text-slate-400">Athenyx Voice</span>
+                          <span className="text-[11px] font-medium text-slate-400 truncate">Athenyx Voice</span>
                         )}
                       </div>
 
                       <button
                         type="button"
                         onClick={() => handlePlayMessageAudio(message.id, message.text)}
-                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 min-h-[32px] rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
                           isCurrentlySpeakingThis
                             ? 'bg-rose-50 text-rose-600 hover:bg-rose-100'
                             : 'bg-white hover:bg-indigo-50 text-indigo-600 border border-slate-200/80 shadow-2xs'
@@ -736,13 +742,13 @@ export const TutorChat: React.FC<TutorChatProps> = ({
               </div>
 
               {isRobot && !isCurrentlyStreamingThis && message.suggestedPrompts && message.suggestedPrompts.length > 0 && (
-                <div className="flex flex-wrap gap-1.5 mt-2.5 ml-10">
+                <div className="flex flex-wrap gap-1.5 mt-2 sm:ml-10">
                   {message.suggestedPrompts.map((prompt, idx) => (
                     <button
                       key={idx}
                       type="button"
                       onClick={() => handleSendMessage(prompt)}
-                      className="text-xs bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 font-medium px-3 py-1 rounded-lg border border-slate-200 shadow-2xs transition-colors text-left"
+                      className="text-xs bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 font-medium px-3 py-1.5 rounded-lg border border-slate-200 shadow-2xs transition-colors text-left"
                     >
                       {prompt}
                     </button>
@@ -755,8 +761,8 @@ export const TutorChat: React.FC<TutorChatProps> = ({
 
         {/* Loading Indicator (only shown briefly before first streamed token arrives) */}
         {isLoading && (
-          <div className="flex items-center gap-3 text-slate-500 text-xs ml-1">
-            <div className="w-7 h-7 rounded-lg bg-slate-100 flex items-center justify-center text-xs">
+          <div className="flex items-center gap-2.5 sm:gap-3 text-slate-500 text-xs">
+            <div className="hidden sm:flex w-7 h-7 rounded-lg bg-slate-100 items-center justify-center text-xs">
               🤖
             </div>
             <div className="bg-slate-50 px-4 py-2.5 rounded-xl border border-slate-200/60 flex items-center gap-2">
@@ -769,7 +775,7 @@ export const TutorChat: React.FC<TutorChatProps> = ({
         )}
 
         {(errorMessage || lastFailedQuestion) && !isLoading && (
-          <div className="ml-10 max-w-md rounded-2xl border border-amber-200 bg-amber-50/90 px-4 py-3 text-xs text-amber-900 space-y-2">
+          <div className="sm:ml-10 max-w-md rounded-2xl border border-amber-200 bg-amber-50/90 px-4 py-3 text-xs text-amber-900 space-y-2">
             <div className="flex items-start gap-2">
               <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
               <p className="leading-relaxed">
@@ -780,7 +786,7 @@ export const TutorChat: React.FC<TutorChatProps> = ({
               <button
                 type="button"
                 onClick={() => handleSendMessage(lastFailedQuestion)}
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-700 hover:text-indigo-900 bg-white border border-amber-200 px-3 py-1.5 rounded-lg transition-colors shadow-2xs"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-700 hover:text-indigo-900 bg-white border border-amber-200 px-3 py-1.5 min-h-[36px] rounded-lg transition-colors shadow-2xs"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
                 <span>Try Asking Again</span>
@@ -793,7 +799,7 @@ export const TutorChat: React.FC<TutorChatProps> = ({
       </div>
 
       {/* Input Dock */}
-      <div className="p-4 bg-slate-50/70 border-t border-slate-100">
+      <div className="p-2.5 sm:p-4 bg-slate-50/70 border-t border-slate-100">
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -804,7 +810,7 @@ export const TutorChat: React.FC<TutorChatProps> = ({
           <button
             type="button"
             onClick={isListening ? onStopListening : onStartListening}
-            className={`p-3 rounded-xl transition-all duration-200 flex items-center justify-center shrink-0 ${
+            className={`min-w-[44px] min-h-[44px] rounded-xl transition-all duration-200 flex items-center justify-center shrink-0 ${
               isListening
                 ? 'bg-rose-500 text-white animate-pulse ring-4 ring-rose-100'
                 : 'bg-white text-slate-700 border border-slate-200 hover:border-slate-300 hover:bg-slate-50 shadow-2xs'
@@ -821,24 +827,24 @@ export const TutorChat: React.FC<TutorChatProps> = ({
             onChange={(e) => setInputText(e.target.value)}
             placeholder={
               isListening
-                ? 'Listening to your voice...'
-                : `Ask any Grade ${grade} question...`
+                ? 'Listening...'
+                : `Ask a Grade ${grade} question...`
             }
-            className="flex-1 px-4 py-2.5 bg-white rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-none text-sm text-slate-900 placeholder:text-slate-400 shadow-2xs"
+            className="flex-1 min-w-0 px-3.5 sm:px-4 min-h-[44px] bg-white rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-none text-base sm:text-sm text-slate-900 placeholder:text-slate-400 shadow-2xs"
             disabled={isLoading || Boolean(streamingMsgId)}
           />
 
           <button
             type="submit"
             disabled={!inputText.trim() || isLoading || Boolean(streamingMsgId)}
-            className="p-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl transition-all disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
+            className="min-w-[44px] min-h-[44px] flex items-center justify-center bg-slate-900 hover:bg-slate-800 text-white rounded-xl transition-all disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
             title="Send your question"
           >
             <Send className="w-4 h-4" />
           </button>
         </form>
 
-        <div className="flex items-center justify-between mt-2.5 px-1 text-[11px] text-slate-400">
+        <div className="hidden sm:flex items-center justify-between mt-2.5 px-1 text-[11px] text-slate-400">
           <span className="flex items-center gap-1.5">
             <Radio className="w-3 h-3 text-emerald-500" />
             <span>Live streaming & voice ready</span>

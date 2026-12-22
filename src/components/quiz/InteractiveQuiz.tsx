@@ -183,40 +183,44 @@ export const InteractiveQuiz: React.FC<InteractiveQuizProps> = ({
   const currentSubjectMeta = SUBJECTS.find((s) => s.id === subject) || SUBJECTS[0];
 
   return (
-    <div className="bg-white rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden flex flex-col h-full">
+    <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden flex flex-col h-full">
       {/* Top Header Bar */}
-      <div className="px-6 py-4 bg-white border-b border-slate-100 flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-xl bg-slate-100 flex items-center justify-center text-sm font-semibold text-slate-700">
+      <div className="px-4 sm:px-6 py-3 sm:py-4 bg-white border-b border-slate-100 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+          <div className="w-8 h-8 rounded-xl bg-slate-100 flex items-center justify-center text-sm font-semibold text-slate-700 shrink-0">
             🎯
           </div>
-          <div>
-            <div className="flex items-center gap-2 text-xs font-semibold text-slate-800">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 text-xs font-semibold text-slate-800 truncate">
               <span>Practice & Play</span>
-              <span className="text-slate-300">·</span>
-              <span className="text-slate-500 font-normal">Grade {grade}</span>
-              <span className="text-slate-300">·</span>
-              <span className="text-slate-500 font-normal">{currentSubjectMeta.title}</span>
+              <span className="text-slate-300 hidden sm:inline">·</span>
+              <span className="text-slate-500 font-normal hidden sm:inline">Grade {grade}</span>
+              <span className="text-slate-300 hidden sm:inline">·</span>
+              <span className="text-slate-500 font-normal hidden sm:inline">{currentSubjectMeta.title}</span>
+            </div>
+            <div className="sm:hidden text-[11px] text-slate-500 truncate">
+              Grade {grade} · {currentSubjectMeta.title}
             </div>
           </div>
         </div>
 
-        <div className="flex items-center gap-2 text-xs font-semibold text-slate-700 tabular-nums">
+        <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 tabular-nums whitespace-nowrap shrink-0">
           <Star className="w-4 h-4 text-amber-500 fill-amber-400" />
-          <span>{score} / {questions.length} Correct</span>
+          <span>{score}/{questions.length}</span>
+          <span className="hidden sm:inline">Correct</span>
         </div>
       </div>
 
       {/* Subject Filter Bar */}
-      <div className="px-6 py-2.5 bg-slate-50/70 border-b border-slate-100 flex items-center gap-2 overflow-x-auto no-scrollbar">
-        <span className="text-xs font-medium text-slate-400 shrink-0">Subject:</span>
+      <div className="px-4 sm:px-6 py-2 bg-slate-50/70 border-b border-slate-100 flex items-center gap-2 overflow-x-auto no-scrollbar">
+        <span className="text-[11px] sm:text-xs font-medium text-slate-400 shrink-0">Subject:</span>
         <div className="flex items-center gap-1">
           {SUBJECTS.slice(0, 6).map((s) => (
             <button
               key={s.id}
               type="button"
               onClick={() => onSubjectChange(s.id)}
-              className={`px-3 py-1 rounded-lg text-xs font-medium whitespace-nowrap transition-colors flex items-center gap-1.5 ${
+              className={`px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 transition-colors flex items-center gap-1.5 ${
                 s.id === subject
                   ? 'bg-white text-slate-900 shadow-xs border border-slate-200/80 font-semibold'
                   : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
@@ -230,7 +234,7 @@ export const InteractiveQuiz: React.FC<InteractiveQuizProps> = ({
       </div>
 
       {/* Main Quiz Content */}
-      <div className="p-6 sm:p-8 flex-1 flex flex-col justify-between">
+      <div className="p-4 sm:p-8 flex-1 flex flex-col justify-between">
         {!quizFinished ? (
           <div>
             {/* Stage Progress Bar */}
@@ -279,9 +283,9 @@ export const InteractiveQuiz: React.FC<InteractiveQuizProps> = ({
                     type="button"
                     disabled={isAnswered}
                     onClick={() => handleSelectOption(idx)}
-                    className={`p-4 rounded-xl border text-left text-sm font-medium transition-all flex items-center justify-between ${cardStyle}`}
+                    className={`p-3.5 sm:p-4 min-h-[48px] rounded-xl border text-left text-sm font-medium transition-all flex items-center justify-between gap-2 ${cardStyle}`}
                   >
-                    <span>{option}</span>
+                    <span className="min-w-0 break-words">{option}</span>
                     {isAnswered && isCorrectOption && (
                       <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 ml-2" />
                     )}
@@ -388,15 +392,15 @@ export const InteractiveQuiz: React.FC<InteractiveQuizProps> = ({
 
         {/* Action Controls */}
         {!quizFinished && (
-          <div className="flex items-center justify-between pt-4 border-t border-slate-100">
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-4 border-t border-slate-100">
             {isAnswered && !isCorrect ? (
               <button
                 type="button"
                 onClick={handleTryAgain}
-                className="px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 rounded-lg transition-colors flex items-center gap-1.5"
+                className="px-4 py-2.5 min-h-[44px] text-xs font-semibold text-slate-700 hover:bg-slate-100 rounded-xl transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
-                <span>Try Question Again</span>
+                <span>Try Again</span>
               </button>
             ) : (
               <div />
@@ -406,7 +410,7 @@ export const InteractiveQuiz: React.FC<InteractiveQuizProps> = ({
               <button
                 type="button"
                 onClick={handleNext}
-                className="px-5 py-2 bg-slate-900 hover:bg-slate-800 text-white font-semibold rounded-xl text-xs flex items-center gap-1.5 transition-colors"
+                className="px-5 py-2.5 min-h-[44px] bg-slate-900 hover:bg-slate-800 text-white font-semibold rounded-xl text-xs flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
               >
                 <span>{currentIndex + 1 === questions.length ? 'Complete Quiz' : 'Next Question'}</span>
                 <ChevronRight className="w-4 h-4" />
